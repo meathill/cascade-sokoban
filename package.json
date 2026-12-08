@@ -1,0 +1,21 @@
+{
+  "name": "cascade-sokoban",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "format": "biome check --write .",
+    "build": "tsc -p tsconfig.build.json",
+    "debug": "tsx src/debug-cli.ts",
+    "demo": "vite --config demo/vite.config.ts --host 127.0.0.1 --port 5173"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.10",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

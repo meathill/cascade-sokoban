@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cascade Sokoban</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <header>
+      <p class="eyebrow">Project Cascade</p>
+      <h1>推箱子</h1>
+      <p class="lede">开局只有几条指令。把资源箱推进碎箱点，或用机关拆掉它，掉落的指令才能走得更远。</p>
+    </header>
+    <main>
+      <section class="stage">
+        <div id="board" class="board" aria-label="棋盘"></div>
+        <p id="status" class="status"></p>
+      </section>
+      <aside>
+        <div class="row">
+          <label>章节 <select id="chapter"></select></label>
+          <label>种子 <input id="seed" type="number" min="1" value="1" /></label>
+        </div>
+        <div class="row">
+          <button id="new" type="button">换一关</button>
+          <button id="reset" type="button">重置</button>
+          <button id="solve" type="button">播放参考解</button>
+        </div>
+        <p id="meta" class="meta"></p>
+        <h2>库存</h2>
+        <div id="pool" class="tokens"></div>
+        <h2>队列</h2>
+        <div id="queue" class="tokens"></div>
+        <button id="run" class="run" type="button">执行队列</button>
+        <p class="hint">方向键从库存取对应指令，退格撤回队尾，回车执行。点队列里的指令可以放回库存。</p>
+        <h2>箱子</h2>
+        <ul id="crates"></ul>
+        <ul class="legend">
+          <li><i class="swatch player"></i>人</li>
+          <li><i class="swatch crate"></i>资源箱</li>
+          <li><i class="swatch stone"></i>石箱</li>
+          <li><i class="swatch target"></i>碎箱点</li>
+          <li><i class="swatch pit"></i>坑</li>
+          <li><i class="swatch ice"></i>冰</li>
+        </ul>
+      </aside>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
