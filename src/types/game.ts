@@ -1,6 +1,6 @@
 export type Direction = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
 
-export type CommandType = Direction | 'WAIT' | 'LOOP_2' | 'DASH';
+export type CommandType = Direction | 'WAIT' | 'LOOP_2' | 'DASH' | 'POWER';
 
 export type TileType =
   | 'VOID'
@@ -122,6 +122,8 @@ export interface GameState {
   status: EngineStatus;
   stepsConsumed: number;
   bonusDestroyed: number;
+  /** 是否持有一次「大力」：有它才能推动石箱，推一次就用掉 */
+  power: boolean;
 }
 
 export interface StepResult {

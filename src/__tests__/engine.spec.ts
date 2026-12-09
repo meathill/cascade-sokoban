@@ -71,14 +71,52 @@ describe('状态机核心规则', () => {
       tiles: [row(3, { 2: 'TARGET_CRUSH' })],
       player: { x: 0, y: 0 },
       crates: [{ id: 'rock', type: 'STONE', x: 1, y: 0, drops: ['UP'] }],
-      initialCommands: ['RIGHT'],
+      initialCommands: ['POWER', 'RIGHT'],
     });
-    const result = step(createInitialState(level), 'RIGHT');
+    const charged = step(createInitialState(level), 'POWER');
+    const result = step(charged.state, 'RIGHT');
     expect(result.state.crates).toEqual([
       expect.objectContaining({ id: 'rock', x: 2, y: 0 }),
     ]);
-    expect(result.state.availableCommands).toEqual(['RIGHT']);
+    expect(result.state.availableCommands).toEqual(['POWER', 'RIGHT']);
     expect(result.state.destroyedCrateIds).toEqual([]);
+  });
+
+  it('没有大力推不动石箱，资源箱不受影响', () => {
+    const level = makeLevel({
+      tiles: [row(3)],
+      player: { x: 0, y: 0 },
+      crates: [{ id: 'rock', type: 'STONE', x: 1, y: 0, drops: [] }],
+    });
+    const blocked = step(createInitialState(level), 'RIGHT');
+    expect(blocked.state.player).toMatchObject({ x: 0, y: 0 });
+    expect(blocked.state.crates[0]).toMatchObject({ x: 1, y: 0 });
+
+    const box = makeLevel({
+      tiles: [row(3)],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 1, 0)],
+    });
+    const pushed = step(createInitialState(box), 'RIGHT');
+    expect(pushed.state.crates[0]).toMatchObject({ x: 2, y: 0 });
+  });
+
+  it('大力只能用一次，推完石头就失效', () => {
+    const level = makeLevel({
+      tiles: [row(5)],
+      player: { x: 0, y: 0 },
+      crates: [
+        { id: 'a', type: 'STONE', x: 1, y: 0, drops: [] },
+        { id: 'b', type: 'STONE', x: 3, y: 0, drops: [] },
+      ],
+    });
+    const charged = step(createInitialState(level), 'POWER');
+    const first = step(charged.state, 'RIGHT');
+    expect(first.state.crates[0]).toMatchObject({ id: 'a', x: 2, y: 0 });
+    expect(first.state.power).toBe(false);
+    const second = step(first.state, 'RIGHT');
+    expect(second.state.player).toMatchObject({ x: 1, y: 0 });
+    expect(second.state.crates[1]).toMatchObject({ id: 'b', x: 3, y: 0 });
   });
 
   it('targetId 不匹配时资源箱停在目标点上但不破碎', () => {
@@ -118,7 +156,7 @@ describe('状态机核心规则', () => {
       player: { x: 0, y: 0 },
       crates: [{ id: 'rock', type: 'STONE', x: 1, y: 0, drops: [] }],
     });
-    const first = step(createInitialState(level), 'RIGHT');
+    const first = step(step(createInitialState(level), 'POWER').state, 'RIGHT');
     const second = step(first.state, 'RIGHT');
     expect(second.state.player).toMatchObject({ x: 2, y: 0 });
     expect(second.status).toBe('READY');

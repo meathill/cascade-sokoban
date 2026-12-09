@@ -115,6 +115,11 @@ export class LevelDraft {
     this.commands.push('WAIT');
   }
 
+  /** 推石箱前必须先消耗一次「大力」 */
+  power(): void {
+    this.commands.push('POWER');
+  }
+
   pushStraight(direction: Direction): void {
     const next = this.offset(direction);
     const crate = this.livingAt(next.x, next.y);
@@ -253,6 +258,7 @@ export function placePit(draft: LevelDraft): void {
   draft.walk('RIGHT');
   draft.walk('RIGHT');
   draft.walk('DOWN');
+  draft.power();
   draft.pushStraight('LEFT');
   if (draft.isAlive(id)) throw new Error('石箱没有填上坑');
   draft.walk('LEFT');

@@ -76,6 +76,7 @@ export function createInitialState(level: LevelConfig): GameState {
     status: 'READY',
     stepsConsumed: 0,
     bonusDestroyed: 0,
+    power: false,
   };
   state.mechanismActive = scanTriggers(state);
   return state;
@@ -90,6 +91,7 @@ export function step(state: GameState, command: CommandType): StepResult {
   const events: GameEvent[] = [];
   if (command === 'DASH') dash(next);
   else if (isDirection(command)) movePlayer(next, command);
+  else if (command === 'POWER') next.power = true;
 
   resolveTerrain(next, events);
   resolveMechanisms(next, events);

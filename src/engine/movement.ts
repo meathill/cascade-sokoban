@@ -90,6 +90,7 @@ export function movePlayer(state: GameState, direction: Direction): void {
 
   const crate = crateAt(state, nextX, nextY);
   if (crate) {
+    if (crate.type === 'STONE' && !state.power) return;
     const beyondX = nextX + delta.x;
     const beyondY = nextY + delta.y;
     if (isBlocked(state, beyondX, beyondY) || crateAt(state, beyondX, beyondY))
@@ -98,6 +99,7 @@ export function movePlayer(state: GameState, direction: Direction): void {
     crate.y = beyondY;
     state.player.x = nextX;
     state.player.y = nextY;
+    if (crate.type === 'STONE') state.power = false;
     slide(state, crate, direction, crate.id);
     slide(state, state.player, direction);
     return;
