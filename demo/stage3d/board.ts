@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import type { LevelConfig, TileType } from '../../src/types/game.ts';
+import type { Direction, LevelConfig, TileType } from '../../src/types/game.ts';
 import { disc, paint, ring, roundedBox, solid } from './kit.ts';
-import { PALETTE, TARGET_COLORS } from './palette.ts';
+import { COMMAND_COLOR, PALETTE, TARGET_COLORS } from './palette.ts';
 
 export interface Bounds {
   minX: number;
@@ -52,7 +52,9 @@ export class BoardView {
       for (let x = this.bounds.minX - 1; x <= this.bounds.maxX + 1; x += 1) {
         const tile = level.grid.tiles[y]?.[x] ?? 'VOID';
         if (tile === 'VOID') continue;
-        if (tile === 'WALL' && !this.touchesPlayable(level, x, y)) continue;
+        const onFrame = this.frameDirection(x, y) !== null;
+        if (tile === 'WALL' && !onFrame && !this.touchesPlayable(level, x, y))
+          continue;
         const node = this.buildTile(x, y, tile);
         this.group.add(node);
         this.tiles.set(cellKey(x, y), { tile, node });
@@ -104,6 +106,24 @@ export class BoardView {
     this.pulses.length = 0;
   }
 
+  /**
+   * 外圈围墙按方向染色：粉色一侧永远是「上」，蓝色是「下」，橙色是「左」，绿色是「右」。
+   * 这样镜头怎么转，都能靠颜色认出指令图标对应哪边。
+   */
+  private frameDirection(x: number, y: number): Direction | null {
+    const { minX, maxX, minY, maxY } = this.bounds;
+    const onNorth = y === minY - 1;
+    const onSouth = y === maxY + 1;
+    const onWest = x === minX - 1;
+    const onEast = x === maxX + 1;
+    if ((onNorth || onSouth) && (onWest || onEast)) return null;
+    if (onNorth) return 'UP';
+    if (onSouth) return 'DOWN';
+    if (onWest) return 'LEFT';
+    if (onEast) return 'RIGHT';
+    return null;
+  }
+
   private touchesPlayable(level: LevelConfig, x: number, y: number): boolean {
     for (let dy = -1; dy <= 1; dy += 1) {
       for (let dx = -1; dx <= 1; dx += 1) {
@@ -130,11 +150,17 @@ export class BoardView {
     const checker = (x + y) % 2 === 0;
     if (tile === 'WALL') {
       const height = 0.62 + hash(x, y) * 0.2;
+      const frame = this.frameDirection(x, y);
       node.add(
         solid(
           roundedBox(0.96, height, 0.96, 0.18, 5),
           paint({
-            color: checker ? PALETTE.wallA : PALETTE.wallB,
+            color:
+              frame !== null
+                ? COMMAND_COLOR[frame]
+                : checker
+                  ? PALETTE.wallA
+                  : PALETTE.wallB,
             roughness: 0.62,
           }),
           0,
