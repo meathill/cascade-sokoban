@@ -112,8 +112,58 @@
           </select>
         </label>
         <div class="modal-actions">
+          <button id="open-cheat" class="btn ghost" type="button">作弊菜单</button>
           <button id="wipe" class="btn ghost" type="button">清空存档</button>
           <button id="settings-close" class="btn primary" type="button">好</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-cheat" class="modal" hidden>
+      <div class="card">
+        <h2>作弊菜单</h2>
+        <p class="hint">改完点应用，当前关卡立刻生效。</p>
+        <label class="field">
+          <span>积分</span>
+          <input id="cheat-points" type="number" min="0" step="100" />
+        </label>
+        <label class="field">
+          <span>编程槽</span>
+          <select id="cheat-slot">
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+            <option value="12">12</option>
+            <option value="14">14</option>
+            <option value="16">16</option>
+          </select>
+        </label>
+        <label class="field">
+          <span>安全绳</span>
+          <input id="cheat-rope" type="number" min="0" />
+        </label>
+        <label class="field">
+          <span>悔棋</span>
+          <input id="cheat-undo" type="number" min="0" />
+        </label>
+        <label class="field">
+          <span>路标</span>
+          <input id="cheat-scout" type="number" min="0" />
+        </label>
+        <label class="field">
+          <span>纹章</span>
+          <input id="cheat-charm" type="number" min="0" max="2" />
+        </label>
+        <label class="field">
+          <span>解锁到第几关</span>
+          <input id="cheat-unlock" type="number" min="1" max="30" />
+        </label>
+        <div class="modal-actions">
+          <button id="cheat-pack" class="btn" type="button">发一套指令包</button>
+          <button id="cheat-clear" class="btn ghost" type="button">清空存档</button>
+          <button id="cheat-close" class="btn ghost" type="button">关闭</button>
+          <button id="cheat-apply" class="btn primary" type="button">应用</button>
         </div>
       </div>
     </div>

@@ -5,7 +5,7 @@ import {
   pickVariant,
   toLevelConfig,
 } from '../src/data/index.ts';
-import type { LevelConfig } from '../src/types/game.ts';
+import type { CommandType, LevelConfig } from '../src/types/game.ts';
 import {
   clearResult,
   openResult,
@@ -25,6 +25,7 @@ import {
   loadProgress,
   type ShopItemId,
   type Speed,
+  slotFor,
 } from './progress.ts';
 import { game, persist, stage, thumbnails } from './runtime.ts';
 import { openLevel } from './session.ts';
@@ -91,7 +92,7 @@ function enterLevel(id: number): void {
   game.triggerChain = 0;
   game.playback = null;
   const session = openLevel(loadLevel(id), {
-    slotSize: game.progress.slotSize,
+    slotSize: slotFor(id, game.progress.slotSize),
     extraCommands: game.progress.extraCommands,
   });
   game.session = { ...session, message: levelEntry(id).blurb };
@@ -122,7 +123,7 @@ function startFreeMode(): void {
   game.shopNeeds = [];
   game.appliedExtras = game.progress.extraCommands.length;
   const session = openLevel(free.level, {
-    slotSize: game.progress.slotSize,
+    slotSize: slotFor(15, game.progress.slotSize),
     extraCommands: game.progress.extraCommands,
   });
   game.session = {
@@ -160,10 +161,11 @@ function syncSessionLoadout(): void {
   const extras = game.progress.extraCommands;
   const fresh = extras.slice(game.appliedExtras);
   game.appliedExtras = extras.length;
-  if (fresh.length === 0 && session.slotSize === game.progress.slotSize) return;
+  const slotSize = slotFor(game.levelId, game.progress.slotSize);
+  if (fresh.length === 0 && session.slotSize === slotSize) return;
   game.session = {
     ...session,
-    slotSize: game.progress.slotSize,
+    slotSize,
     pool: [...session.pool, ...fresh],
     message:
       fresh.length > 0
@@ -180,6 +182,97 @@ function openShop(): void {
 function openSettings(): void {
   syncSettings(game.progress);
   el.settings.hidden = false;
+}
+
+function cheatValue(id: string, fallback: number): number {
+  const node = document.querySelector(id);
+  if (!(node instanceof HTMLInputElement || node instanceof HTMLSelectElement))
+    return fallback;
+  const value = Number.parseInt(node.value, 10);
+  return Number.isFinite(value) ? value : fallback;
+}
+
+function openCheat(): void {
+  const progress = game.progress;
+  setCheat('#cheat-points', progress.points);
+  setCheat('#cheat-slot', progress.slotSize);
+  setCheat('#cheat-rope', progress.ropeCharges);
+  setCheat('#cheat-undo', progress.undoCharges);
+  setCheat('#cheat-scout', progress.scoutCharges);
+  setCheat('#cheat-charm', progress.charmLevel);
+  setCheat('#cheat-unlock', progress.unlocked);
+  el.settings.hidden = true;
+  el.cheat.hidden = false;
+}
+
+function setCheat(id: string, value: number): void {
+  const node = document.querySelector(id);
+  if (node instanceof HTMLInputElement || node instanceof HTMLSelectElement)
+    node.value = String(value);
+}
+
+function applyCheat(): void {
+  const progress = game.progress;
+  persist({
+    ...progress,
+    points: Math.max(0, cheatValue('#cheat-points', progress.points)),
+    slotSize: Math.min(
+      16,
+      Math.max(4, cheatValue('#cheat-slot', progress.slotSize)),
+    ),
+    ropeCharges: Math.max(0, cheatValue('#cheat-rope', progress.ropeCharges)),
+    undoCharges: Math.max(0, cheatValue('#cheat-undo', progress.undoCharges)),
+    scoutCharges: Math.max(
+      0,
+      cheatValue('#cheat-scout', progress.scoutCharges),
+    ),
+    charmLevel: Math.min(
+      2,
+      Math.max(0, cheatValue('#cheat-charm', progress.charmLevel)),
+    ),
+    unlocked: Math.min(
+      LEVEL_COUNT,
+      Math.max(1, cheatValue('#cheat-unlock', progress.unlocked)),
+    ),
+  });
+  syncSessionLoadout();
+  el.cheat.hidden = true;
+  if (game.screen === 'play') renderPlay();
+  show(game.screen);
+}
+
+/** 一套指令包：四个方向各两条，再加等待、冲刺和循环 */
+function grantPack(): void {
+  const pack: CommandType[] = [
+    'UP',
+    'UP',
+    'DOWN',
+    'DOWN',
+    'LEFT',
+    'LEFT',
+    'RIGHT',
+    'RIGHT',
+    'WAIT',
+    'DASH',
+    'LOOP_2',
+  ];
+  persist({
+    ...game.progress,
+    extraCommands: [...game.progress.extraCommands, ...pack],
+  });
+  syncSessionLoadout();
+  if (game.screen === 'play') renderPlay();
+}
+
+function wipeSave(): void {
+  localStorage.removeItem('cascade-sokoban-progress-v1');
+  persist(loadProgress());
+  setSoundEnabled(game.progress.sound);
+  el.cheat.hidden = true;
+  el.settings.hidden = true;
+  game.session = null;
+  enterLevel(1);
+  show('home');
 }
 
 function goBack(): void {
@@ -233,12 +326,17 @@ function bind(): void {
   });
   on('#wipe', () => {
     if (!window.confirm('清空积分、道具和通关记录？')) return;
-    localStorage.removeItem('cascade-sokoban-progress-v1');
-    persist(loadProgress());
-    setSoundEnabled(game.progress.sound);
-    el.settings.hidden = true;
-    enterLevel(1);
-    show('home');
+    wipeSave();
+  });
+  on('#open-cheat', openCheat);
+  on('#cheat-apply', applyCheat);
+  on('#cheat-pack', grantPack);
+  on('#cheat-clear', () => {
+    if (!window.confirm('清空积分、道具和通关记录？')) return;
+    wipeSave();
+  });
+  on('#cheat-close', () => {
+    el.cheat.hidden = true;
   });
 
   el.sound.addEventListener('change', () => {

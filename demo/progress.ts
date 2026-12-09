@@ -60,7 +60,7 @@ const COMMAND_OF: Partial<Record<ShopItemId, CommandType>> = {
 export function createProgress(): Progress {
   return {
     points: 0,
-    slotSize: 6,
+    slotSize: 4,
     extraCommands: [],
     charmLevel: 0,
     ropeCharges: 0,
@@ -74,6 +74,16 @@ export function createProgress(): Progress {
     sound: true,
     speed: 'normal',
   };
+}
+
+/**
+ * 某一关实际能用几个编程槽。
+ * 基线随章节逐步放宽，早期关卡有上限，买来的槽位要到后面的关卡才用得上。
+ */
+export function slotFor(levelId: number, owned: number): number {
+  const baseline =
+    levelId <= 5 ? 4 : levelId <= 10 ? 6 : levelId <= 20 ? 8 : 10;
+  return Math.max(baseline, owned);
 }
 
 /** 通关固定分 */

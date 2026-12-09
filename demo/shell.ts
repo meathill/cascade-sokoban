@@ -44,6 +44,7 @@ export const el = {
   progress: mustQuery('#progress'),
   needs: mustQuery('#needs'),
   combo: mustQuery('#combo'),
+  cheat: mustQuery('#modal-cheat'),
   score: mustQuery('#score'),
   slot: mustQuery('#slot'),
   points: mustQuery('#points'),

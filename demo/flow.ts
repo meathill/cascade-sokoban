@@ -363,7 +363,7 @@ export async function playReference(): Promise<void> {
   game.token = runId;
   game.busy = true;
   game.session = openLevel(session.level, {
-    slotSize: game.progress.slotSize,
+    slotSize: session.slotSize,
     extraCommands: game.progress.extraCommands,
   });
   game.attemptScore = 0;

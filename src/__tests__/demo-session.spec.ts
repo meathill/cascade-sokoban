@@ -7,6 +7,7 @@ import {
   pointsFor,
   rateRun,
   recordStars,
+  slotFor,
   starPoints,
   triggerPoints,
 } from '../../demo/progress.ts';
@@ -74,6 +75,15 @@ describe('可玩 demo 的指令编排', () => {
     expect(starPoints(3)).toBe(45);
     expect(pointsFor(100, 1, false)).toBe(150);
     expect(pointsFor(100, 0, true)).toBe(40);
+  });
+
+  it('编程槽按章节循序渐进，买来的槽位在哪一关都算数', () => {
+    expect(slotFor(1, 4)).toBe(4);
+    expect(slotFor(8, 4)).toBe(6);
+    expect(slotFor(15, 4)).toBe(8);
+    expect(slotFor(25, 4)).toBe(10);
+    expect(slotFor(1, 12)).toBe(12);
+    expect(slotFor(25, 16)).toBe(16);
   });
 
   it('长队列只给很少的积分，机关连锁才是大头', () => {
