@@ -89,9 +89,9 @@ export function bonusPoints(bonusCrates: number): number {
   return bonusCrates * 30;
 }
 
-/** 队列第 5 条起，每次消费都给积分，越长越多 */
+/** 队列第 5 条起每次消费给 1 分，只是意思一下，奖励主要来自机关连锁 */
 export function chainPoints(ordinal: number): number {
-  return ordinal >= 5 ? (ordinal - 4) * 5 : 0;
+  return ordinal >= 5 ? 1 : 0;
 }
 
 /** 机关连续触发，第 n 次给 n × 10 */

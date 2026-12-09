@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
   buy,
+  chainPoints,
   clearPoints,
   createProgress,
   pointsFor,
   rateRun,
   recordStars,
   starPoints,
+  triggerPoints,
 } from '../../demo/progress.ts';
 import { enqueue, openLevel, runNext } from '../../demo/session.ts';
 import { groupPool } from '../../demo/view.ts';
@@ -72,6 +74,20 @@ describe('可玩 demo 的指令编排', () => {
     expect(starPoints(3)).toBe(45);
     expect(pointsFor(100, 1, false)).toBe(150);
     expect(pointsFor(100, 0, true)).toBe(40);
+  });
+
+  it('长队列只给很少的积分，机关连锁才是大头', () => {
+    expect(chainPoints(4)).toBe(0);
+    expect(chainPoints(5)).toBe(1);
+    expect(chainPoints(12)).toBe(1);
+    expect(triggerPoints(1)).toBe(10);
+    expect(triggerPoints(3)).toBe(30);
+    // 排满 12 条队列也就 8 分，赶不上一次机关连锁
+    const queueTotal = Array.from({ length: 12 }, (_, index) =>
+      chainPoints(index + 1),
+    ).reduce((sum, value) => sum + value, 0);
+    expect(queueTotal).toBe(8);
+    expect(queueTotal).toBeLessThan(triggerPoints(1));
   });
 
   it('星级看星星收集，星级只记录最好成绩', () => {
