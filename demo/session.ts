@@ -2,37 +2,62 @@ import { createInitialState, step } from '../src/engine/simulator.ts';
 import type {
   CommandType,
   EngineStatus,
+  GameEvent,
   GameState,
   LevelConfig,
 } from '../src/types/game.ts';
+
+export interface Loadout {
+  slotSize: number;
+  extraCommands: CommandType[];
+}
 
 export interface PlaySession {
   level: LevelConfig;
   state: GameState;
   pool: CommandType[];
   queue: CommandType[];
+  executed: CommandType[];
+  slotSize: number;
   message: string;
+  /** 最近一步产生的事件，供表现层播放动画 */
+  lastEvents: GameEvent[];
 }
 
 const OPENING =
   '把库存里的指令排成队列，再执行。箱子碎开会暂停，新指令进库存。';
 
-export function openLevel(level: LevelConfig): PlaySession {
+export function openLevel(level: LevelConfig, loadout?: Loadout): PlaySession {
+  const slotSize = loadout?.slotSize ?? 8;
   return {
     level,
     state: createInitialState(level),
-    pool: [...level.initialCommands],
+    pool: [...level.initialCommands, ...(loadout?.extraCommands ?? [])],
     queue: [],
+    executed: [],
+    slotSize,
     message: OPENING,
+    lastEvents: [],
   };
 }
 
 export function enqueue(session: PlaySession, poolIndex: number): PlaySession {
   const command = session.pool[poolIndex];
   if (!command || isLocked(session.state.status)) return session;
+  if (session.queue.length >= session.slotSize) {
+    return {
+      ...session,
+      message: `编程槽已满（${session.slotSize}）。商店可以加长。`,
+    };
+  }
   const pool = session.pool.slice();
   pool.splice(poolIndex, 1);
-  return { ...session, pool, queue: [...session.queue, command] };
+  return {
+    ...session,
+    pool,
+    queue: [...session.queue, command],
+    message: session.message,
+  };
 }
 
 export function dequeue(session: PlaySession, queueIndex: number): PlaySession {
@@ -76,8 +101,26 @@ export function stepSession(
     ...session,
     state: result.state,
     pool: [...session.pool, ...gained],
+    executed: [...session.executed, command],
     message: note || session.message,
+    lastEvents: result.events,
   };
+}
+
+export function countNewCrates(
+  before: PlaySession,
+  after: PlaySession,
+): number {
+  const seen = new Set(before.state.destroyedCrateIds);
+  return after.state.destroyedCrateIds.filter((id) => !seen.has(id)).length;
+}
+
+export function nextReference(session: PlaySession): CommandType | null {
+  const reference = session.level.referenceSolution.commandSegments.flat();
+  for (let index = 0; index < session.executed.length; index += 1) {
+    if (session.executed[index] !== reference[index]) return null;
+  }
+  return reference[session.executed.length] ?? null;
 }
 
 function isLocked(status: EngineStatus): boolean {
