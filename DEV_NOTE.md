@@ -1,5 +1,12 @@
 # 开发笔记
 
+## 关卡从哪来
+
+- 战役 30 关是固定数据 `src/data/levels.ts`，由 `scripts/build-levels.ts` 离线生成，
+  改关卡设计就改 `src/data/campaign-design.ts` 再重跑脚本（`node --experimental-strip-types scripts/build-levels.ts`）。
+- 自由模式运行时现场生成（`demo/free-mode.ts`），随机脚本、尺寸和机关组合。
+- 旧的 `src/generator/index.ts` 运行时生成器已经不在游戏路径里，只留作兜底和测试。
+
 ## 玩法规则
 
 - 石箱不能直接推：必须先执行一次「大力」（POWER），推一次石头就用掉。
