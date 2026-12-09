@@ -8,29 +8,33 @@ export interface Random {
   shuffle<T>(items: T[]): T[];
 }
 
-/** 线性同余，够用且可复现 */
+/**
+ * 线性同余，可复现。
+ * 取值一律用高位（除以 2^32 再缩放），不能用 next() % n：
+ * 这类发生器的低位周期极短，取模会让随机位置只在一小撮点上循环。
+ */
 export function createRandom(seed: number): Random {
   let state = seed >>> 0 || 1;
-  const next = (): number => {
+  const unit = (): number => {
     state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
-    return state;
+    return state / 0x100000000;
   };
   return {
     int(max: number): number {
-      return max <= 0 ? 0 : next() % max;
+      return max <= 0 ? 0 : Math.floor(unit() * max);
     },
     range(min: number, max: number): number {
-      return max <= min ? min : min + (next() % (max - min));
+      return max <= min ? min : min + Math.floor(unit() * (max - min));
     },
     chance(probability: number): boolean {
-      return next() / 0x100000000 < probability;
+      return unit() < probability;
     },
     pick<T>(items: readonly T[]): T {
-      return items[next() % items.length] as T;
+      return items[Math.floor(unit() * items.length)] as T;
     },
     shuffle<T>(items: T[]): T[] {
       for (let index = items.length - 1; index > 0; index -= 1) {
-        const swap = next() % (index + 1);
+        const swap = Math.floor(unit() * (index + 1));
         [items[index], items[swap]] = [items[swap], items[index]];
       }
       return items;

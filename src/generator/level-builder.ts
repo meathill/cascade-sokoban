@@ -33,6 +33,8 @@ export interface LevelDesign {
   redundancy: number;
   /** 第一只箱子离起点最多几步，保证开局不拖沓 */
   openingSteps: number;
+  /** 额外摆几块不参与主线的石头，用来压星星或挡路 */
+  extraStones?: number;
 }
 
 export interface BuiltLevel {
@@ -213,7 +215,9 @@ function randomFreeCell(world: World, rng: Random): Cell | null {
       x: rng.range(1, world.width - 1),
       y: rng.range(1, world.height - 1),
     };
-    if (world.isFree(cell) && !world.walked.has(key(cell))) return cell;
+    if (!world.isFree(cell)) continue;
+    if (world.walked.has(key(cell))) continue;
+    return cell;
   }
   return null;
 }
@@ -524,6 +528,40 @@ function reachableFrom(level: LevelConfig, plan: CommandType[]): Set<string> {
   return seen;
 }
 
+/**
+ * 找一块能被推的石头，返回「推过去之后落在哪一格」。
+ * 星星放在那一格：玩家得先用大力把石头推上去才拿得到。
+ */
+function stoneLanding(level: LevelConfig, reachable: Set<string>): Cell | null {
+  const finalState = replay(level, [
+    level.referenceSolution.commandSegments.flat(),
+  ]).state;
+  for (const stone of finalState.crates) {
+    if (stone.type !== 'STONE') continue;
+    for (const direction of DIRECTIONS) {
+      const behind = offset(stone, opposite(direction));
+      const landing = offset(stone, direction);
+      if (!reachable.has(key(behind))) continue;
+      if (!finalState.grid[landing.y] || landing.x < 0) continue;
+      const tile = finalState.grid[landing.y]?.[landing.x];
+      if (tile !== 'FLOOR' && tile !== 'SAND') continue;
+      if (
+        finalState.crates.some(
+          (crate) => crate.x === landing.x && crate.y === landing.y,
+        )
+      )
+        continue;
+      if (
+        finalState.player.x === landing.x &&
+        finalState.player.y === landing.y
+      )
+        continue;
+      return landing;
+    }
+  }
+  return null;
+}
+
 function placeStars(
   level: LevelConfig,
   plan: CommandType[],
@@ -538,6 +576,7 @@ function placeStars(
   const walkableCells = level.grid.tiles.flatMap((row, y) =>
     row.map((tile, x) => ({ tile, cell: { x, y } })),
   );
+  let needsPower = false;
 
   for (let index = 0; index < design.stars; index += 1) {
     const style =
@@ -550,6 +589,17 @@ function placeStars(
       stars.push({ id, x: crate.x, y: crate.y, crateId: crate.id });
       continue;
     }
+    if (style === 'stone') {
+      const landing = stoneLanding(level, reachable);
+      if (
+        landing &&
+        !stars.some((star) => star.x === landing.x && star.y === landing.y)
+      ) {
+        stars.push({ id, x: landing.x, y: landing.y });
+        needsPower = true;
+        continue;
+      }
+    }
     const free = walkableCells.filter(
       (item) =>
         item.tile === 'FLOOR' &&
@@ -559,6 +609,17 @@ function placeStars(
     if (free.length === 0) continue;
     const picked = rng.pick(free);
     stars.push({ id, x: picked.cell.x, y: picked.cell.y });
+  }
+
+  // 推石头拿星星需要大力，确保掉落里有一条
+  if (needsPower) {
+    const hasPower = level.crates.some((crate) =>
+      crate.drops.includes('POWER'),
+    );
+    if (!hasPower) {
+      const carrier = level.crates.find((crate) => crate.drops.length > 0);
+      carrier?.drops.push('POWER');
+    }
   }
   return stars;
 }
@@ -585,6 +646,19 @@ export function buildLevel(
   const start = randomFreeCellFromMap(map, rng);
   if (!start) return fail('没有可用的出生点');
   const world = new World(map, start);
+
+  // 额外的石头先摆，后面所有路径都会绕开它们
+  for (let index = 0; index < (design.extraStones ?? 0); index += 1) {
+    const cell = randomFreeCell(world, rng);
+    if (!cell) return fail(`第 ${index} 块额外石头找不到位置`);
+    addCrate(world, {
+      id: world.nextId('boulder'),
+      type: 'STONE',
+      x: cell.x,
+      y: cell.y,
+      drops: [],
+    });
+  }
 
   for (let index = 0; index < design.crates; index += 1) {
     const method = design.methods[index % design.methods.length] ?? 'PUSH';
