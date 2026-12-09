@@ -33,6 +33,8 @@ export interface LevelDesign {
   redundancy: number;
   /** 第一只箱子离起点最多几步，保证开局不拖沓 */
   openingSteps: number;
+  /** 单次摆放最多走几步；越小段落越紧凑 */
+  maxSegment?: number;
   /** 额外摆几块不参与主线的石头，用来压星星或挡路 */
   extraStones?: number;
 }
@@ -669,16 +671,19 @@ export function buildLevel(
   for (let step = 0; placed < design.crates; step += 1) {
     if (step > design.crates * 4) return fail('拆箱方式循环没有进展');
     let method = design.methods[step % design.methods.length] ?? 'PUSH';
+    const maxPath =
+      placed === 0
+        ? design.openingSteps
+        : Math.max(1, (design.maxSegment ?? 999) - 2);
     if (method === 'PIT') {
       if (pits < maxPits) {
-        if (!placePit(world, rng, 999))
+        if (!placePit(world, rng, maxPath))
           return fail(`第 ${pits} 个坑找不到位置`);
         pits += 1;
         continue;
       }
       method = 'PUSH';
     }
-    const maxPath = placed === 0 ? design.openingSteps : 999;
     if (!placeByMethod(world, method, `crate-${placed}`, rng, maxPath))
       return fail(`第 ${placed} 只箱子（${method}）找不到位置`);
     placed += 1;
@@ -733,6 +738,9 @@ export function buildLevel(
     cursor = mark.index + 1;
   }
   if (segments.length === 0) return null;
+  // 开局那一段必须能一次排进初始编程槽，否则新手不知道可以分批执行
+  const opening = segments[0];
+  if (opening && opening.length > 4) return fail('开局超过 4 步');
   // 最后一只是箱子之后可能还有收尾指令（比如填坑），并进最后一段
   const tail = segments[segments.length - 1];
   if (tail && cursor < world.plan.length) {

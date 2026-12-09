@@ -125,6 +125,7 @@ function buildVariant(
     starStyle: spec.starStyle,
     redundancy: spec.redundancy,
     openingSteps: spec.openingSteps,
+    maxSegment: spec.maxSegment,
     extraStones:
       spec.starStyle === 'stone' || spec.starStyle === 'mixed' ? 1 : 0,
   };

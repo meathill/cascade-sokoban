@@ -7,6 +7,8 @@ import {
 } from '../src/data/index.ts';
 import type { LevelConfig } from '../src/types/game.ts';
 import {
+  clearResult,
+  openResult,
   pickCommand,
   playQueue,
   playReference,
@@ -91,7 +93,7 @@ function enterLevel(id: number): void {
   });
   game.session = { ...session, message: levelEntry(id).blurb };
   game.appliedExtras = game.progress.extraCommands.length;
-  el.result.hidden = true;
+  clearResult();
   stage.loadLevel(game.session.level, game.session.state);
   show('play');
 }
@@ -121,7 +123,7 @@ function startFreeMode(): void {
     ...session,
     message: `自由模式，不计积分。生成用了 ${free.attempts} 次尝试、${Math.round(free.ms)} 毫秒。`,
   };
-  el.result.hidden = true;
+  clearResult();
   stage.loadLevel(free.level, game.session.state);
   show('play');
 }
@@ -175,9 +177,17 @@ function openSettings(): void {
 }
 
 function goBack(): void {
-  if (game.screen === 'play') show('map');
-  else if (game.screen === 'shop') show(game.shopReturn);
-  else show('home');
+  if (game.screen === 'play') {
+    show('map');
+    return;
+  }
+  if (game.screen === 'shop') {
+    show(game.shopReturn);
+    // 从商店回到已通关的关卡时，把结算卡重新打开，否则没有入口去下一关
+    if (game.shopReturn === 'play') openResult();
+    return;
+  }
+  show('home');
 }
 
 function bind(): void {

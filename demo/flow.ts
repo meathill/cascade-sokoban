@@ -237,36 +237,56 @@ function finishRun(snapshot: PlaySession): void {
 }
 
 /** 先放礼花，再弹结算卡引导去下一关或商店 */
+interface ResultInfo {
+  stars: number;
+  collected: number;
+  total: number;
+  gained: number;
+  token: number;
+}
+
+let pendingResult: ResultInfo | null = null;
+
+/** 先放礼花，再弹结算卡引导去下一关或商店 */
 function showResult(
   stars: number,
   collected: number,
   total: number,
   gained: number,
 ): void {
-  const session = game.session;
-  if (!session) return;
-  const runId = game.token;
-  const entry = game.freeMode ? null : levelEntry(game.levelId);
+  pendingResult = { stars, collected, total, gained, token: game.token };
+  const token = game.token;
   window.setTimeout(() => {
-    if (game.token !== runId) return;
-    query('#result-level').textContent = entry
-      ? `第 ${game.levelId} 关 · ${entry.title}`
-      : `自由模式 · ${game.freeTitle}`;
-    query('#result-title').textContent =
-      stars === 3 ? '全部收集' : stars === 2 ? '还差几颗' : '通关';
-    renderStars(query('#result-stars'), stars);
-    query('#result-score').textContent = `${game.attemptScore} 分`;
-    query('#result-detail').textContent =
-      stars === 3
-        ? `星星 ${collected}/${total} 全部到手 · 入账 ${gained} 积分`
-        : `星星 ${collected}/${total}，还差 ${total - collected} 颗拿三星 · 入账 ${gained} 积分`;
-    button('#next').hidden = game.freeMode || game.levelId >= LEVEL_COUNT;
-    button('#result-shop').hidden = game.freeMode || !canAfford();
-    button('#result-retry').textContent = game.freeMode
-      ? '再来一张'
-      : '再玩一次';
-    el.result.hidden = false;
+    if (game.token !== token) return;
+    openResult();
   }, 3400);
+}
+
+/** 打开结算卡；从商店逛完回来也要能重新打开，否则找不到下一关 */
+export function openResult(): void {
+  const result = pendingResult;
+  if (!result || result.token !== game.token) return;
+  const entry = game.freeMode ? null : levelEntry(game.levelId);
+  query('#result-level').textContent = entry
+    ? `第 ${game.levelId} 关 · ${entry.title}`
+    : `自由模式 · ${game.freeTitle}`;
+  query('#result-title').textContent =
+    result.stars === 3 ? '全部收集' : result.stars === 2 ? '还差几颗' : '通关';
+  renderStars(query('#result-stars'), result.stars);
+  query('#result-score').textContent = `${game.attemptScore} 分`;
+  query('#result-detail').textContent =
+    result.stars === 3
+      ? `星星 ${result.collected}/${result.total} 全部到手 · 入账 ${result.gained} 积分`
+      : `星星 ${result.collected}/${result.total}，还差 ${result.total - result.collected} 颗拿三星 · 入账 ${result.gained} 积分`;
+  button('#next').hidden = game.freeMode || game.levelId >= LEVEL_COUNT;
+  button('#result-shop').hidden = game.freeMode || !canAfford();
+  button('#result-retry').textContent = game.freeMode ? '再来一张' : '再玩一次';
+  el.result.hidden = false;
+}
+
+export function clearResult(): void {
+  pendingResult = null;
+  el.result.hidden = true;
 }
 
 export async function playReference(): Promise<void> {

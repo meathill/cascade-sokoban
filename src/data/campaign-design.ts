@@ -16,6 +16,8 @@ export interface CampaignSpec {
   redundancy: number;
   /** 第一只箱子离起点最多几步 */
   openingSteps: number;
+  /** 单次摆放最多走几步，由文件末尾的 segmentLimit 统一赋值 */
+  maxSegment?: number;
   /** 21 关以后：基础配置跑不通，需要从商店补这些指令 */
   requiresShop: boolean;
   shopNeeds: number;
@@ -424,6 +426,15 @@ export const CAMPAIGN: CampaignSpec[] = [
     };
   }),
 ];
+
+/** 单次摆放最多走几步：前几关紧凑，后面逐步放宽 */
+function segmentLimit(id: number): number {
+  if (id <= 9) return 4;
+  if (id <= 20) return 5;
+  return 6;
+}
+
+for (const spec of CAMPAIGN) spec.maxSegment = segmentLimit(spec.id);
 
 export function campaignById(id: number): CampaignSpec {
   const spec = CAMPAIGN.find((item) => item.id === id);

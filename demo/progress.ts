@@ -60,7 +60,7 @@ const COMMAND_OF: Partial<Record<ShopItemId, CommandType>> = {
 export function createProgress(): Progress {
   return {
     points: 0,
-    slotSize: 4,
+    slotSize: 6,
     extraCommands: [],
     charmLevel: 0,
     ropeCharges: 0,

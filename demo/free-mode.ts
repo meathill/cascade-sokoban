@@ -71,6 +71,7 @@ export function generateFreeLevel(seed: number = Date.now()): FreeLevel | null {
         starStyle: 'mixed',
         redundancy: 2,
         openingSteps: 5,
+        maxSegment: 6,
         extraStones: 1,
       },
       attemptSeed,
