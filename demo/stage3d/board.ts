@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Direction, LevelConfig, TileType } from '../../src/types/game.ts';
-import { disc, paint, ring, roundedBox, solid } from './kit.ts';
+import { ball, disc, paint, ring, roundedBox, solid } from './kit.ts';
 import { COMMAND_COLOR, PALETTE, TARGET_COLORS } from './palette.ts';
 
 export interface Bounds {
@@ -170,6 +170,31 @@ export class BoardView {
       );
       return node;
     }
+    if (tile === 'WATER') {
+      node.add(
+        solid(
+          roundedBox(0.96, SLAB, 0.96, 0.06),
+          paint({ color: PALETTE.pitRim, roughness: 0.8 }),
+          0,
+          -SLAB - 0.12,
+          0,
+        ),
+      );
+      node.add(
+        solid(
+          roundedBox(0.78, SLAB, 0.78, 0.12),
+          paint({
+            color: PALETTE.seaShallow,
+            roughness: 0.12,
+            clearcoat: 1,
+          }),
+          0,
+          -SLAB - 0.2,
+          0,
+        ),
+      );
+      return node;
+    }
     if (tile === 'PIT') {
       // 托盘顶面在 -SLAB，坑只能在它上面挖：深色坑底 + 四条坑沿
       node.add(
@@ -212,9 +237,11 @@ export class BoardView {
         ? PALETTE.filledPit
         : tile === 'ICE'
           ? PALETTE.ice
-          : checker
-            ? PALETTE.floorA
-            : PALETTE.floorB;
+          : tile === 'SAND'
+            ? PALETTE.sand
+            : checker
+              ? PALETTE.floorA
+              : PALETTE.floorB;
     node.add(
       solid(
         roundedBox(0.96, SLAB, 0.96, 0.06),
@@ -227,6 +254,23 @@ export class BoardView {
       ),
     );
 
+    if (tile === 'SAND') {
+      for (const [dx, dz, size] of [
+        [-0.2, -0.15, 0.3],
+        [0.22, 0.18, 0.24],
+        [-0.1, 0.26, 0.18],
+      ] as const) {
+        const dune = solid(
+          ball(size),
+          paint({ color: PALETTE.sandWet, roughness: 0.95 }),
+          dx,
+          -0.06,
+          dz,
+        );
+        dune.scale.set(1, 0.35, 1);
+        node.add(dune);
+      }
+    }
     if (tile === 'FILLED_PIT') {
       node.add(
         solid(

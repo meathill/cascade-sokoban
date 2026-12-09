@@ -1,5 +1,5 @@
-import type { CommandType, LevelConfig } from '../src/types/game.ts';
-import type { CampaignLevel } from './campaign.ts';
+import type { LevelEntry } from '../src/data/index.ts';
+import type { CommandType } from '../src/types/game.ts';
 import { commandLabel } from './labels.ts';
 import type { Progress, ShopItemId, ShopOffer } from './progress.ts';
 import { glyphDataUrl } from './stage3d/tokens.ts';
@@ -104,7 +104,7 @@ export function renderQueue(
 
 export function renderMap(
   host: HTMLElement,
-  levels: CampaignLevel[],
+  levels: LevelEntry[],
   progress: Progress,
   onPick: (id: number) => void,
 ): void {
@@ -120,7 +120,7 @@ export function renderMap(
     const title = document.createElement('strong');
     title.textContent = `${level.id}. ${level.title}`;
     const facts = document.createElement('span');
-    facts.textContent = `${level.profile.crateCount} 箱`;
+    facts.textContent = level.requiresShop ? '需要商店支援' : '基础配置可解';
     const badge = document.createElement('span');
     badge.className = 'level-stars';
     badge.textContent = locked
@@ -181,8 +181,4 @@ export function renderStars(host: HTMLElement, stars: number): void {
     star.style.animationDelay = `${(index - 1) * 0.16}s`;
     host.append(star);
   }
-}
-
-export function crateSummary(level: LevelConfig, destroyed: number): string {
-  return `主线 ${destroyed}/${level.winCondition.requiredDestroyedCrates.length}`;
 }

@@ -1,3 +1,4 @@
+import type { CommandType } from '../src/types/game.ts';
 import {
   listOffers,
   loadProgress,
@@ -24,6 +25,8 @@ export const game = {
   undoSnapshot: null as PlaySession | null,
   undoScore: 0,
   appliedExtras: 0,
+  /** 当前关卡需要从商店补的指令 */
+  shopNeeds: [] as CommandType[],
   token: 0,
   busy: false,
 };

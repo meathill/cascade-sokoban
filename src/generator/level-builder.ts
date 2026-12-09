@@ -660,11 +660,26 @@ export function buildLevel(
     });
   }
 
-  for (let index = 0; index < design.crates; index += 1) {
-    const method = design.methods[index % design.methods.length] ?? 'PUSH';
-    const maxPath = index === 0 ? design.openingSteps : 999;
-    if (!placeByMethod(world, method, `crate-${index}`, rng, maxPath))
-      return fail(`第 ${index} 只箱子（${method}）找不到位置`);
+  // 坑摆的是石箱，不占主线箱名额；石箱太多会挤占空间，所以按箱数封顶
+  const maxPits = Math.max(1, Math.ceil(design.crates / 3));
+  let placed = 0;
+  let pits = 0;
+  for (let step = 0; placed < design.crates; step += 1) {
+    if (step > design.crates * 4) return fail('拆箱方式循环没有进展');
+    let method = design.methods[step % design.methods.length] ?? 'PUSH';
+    if (method === 'PIT') {
+      if (pits < maxPits) {
+        if (!placePit(world, rng, 999))
+          return fail(`第 ${pits} 个坑找不到位置`);
+        pits += 1;
+        continue;
+      }
+      method = 'PUSH';
+    }
+    const maxPath = placed === 0 ? design.openingSteps : 999;
+    if (!placeByMethod(world, method, `crate-${placed}`, rng, maxPath))
+      return fail(`第 ${placed} 只箱子（${method}）找不到位置`);
+    placed += 1;
   }
   for (let index = 0; index < design.bonusCrates; index += 1) {
     if (!placePush(world, `bonus-${index}`, 'BONUS', rng, 999))

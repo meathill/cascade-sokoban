@@ -42,6 +42,7 @@ export const el = {
   status: mustQuery('#status'),
   statusShop: mustButton('#status-shop'),
   progress: mustQuery('#progress'),
+  needs: mustQuery('#needs'),
   score: mustQuery('#score'),
   slot: mustQuery('#slot'),
   points: mustQuery('#points'),

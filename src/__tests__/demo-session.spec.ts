@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CAMPAIGN, defaultSeed } from '../../demo/campaign.ts';
 import {
   buy,
+  clearPoints,
   createProgress,
-  parScore,
   pointsFor,
   rateRun,
   recordStars,
-  scoreRun,
+  starPoints,
 } from '../../demo/progress.ts';
 import { enqueue, openLevel, runNext } from '../../demo/session.ts';
 import { groupPool } from '../../demo/view.ts';
@@ -67,12 +66,31 @@ describe('可玩 demo 的指令编排', () => {
     expect(twice.pool).toEqual(['LEFT']);
   });
 
-  it('长组合拆掉更多箱子时得分更高', () => {
-    expect(scoreRun(2, 1)).toBe(20);
-    expect(scoreRun(12, 3)).toBe(360);
-    expect(scoreRun(0, 2)).toBe(0);
+  it('积分按通关固定分加收集奖励，重玩只拿三成', () => {
+    expect(clearPoints(1)).toBe(25);
+    expect(clearPoints(30)).toBe(170);
+    expect(starPoints(3)).toBe(45);
     expect(pointsFor(100, 1, false)).toBe(150);
     expect(pointsFor(100, 0, true)).toBe(40);
+  });
+
+  it('星级看星星收集，星级只记录最好成绩', () => {
+    const level = makeLevel({
+      tiles: [row(3)],
+      player: { x: 0, y: 0 },
+      stars: [
+        { id: 'a', x: 0, y: 0 },
+        { id: 'b', x: 1, y: 0 },
+        { id: 'c', x: 2, y: 0 },
+      ],
+    });
+    expect(rateRun(level, 3)).toBe(3);
+    expect(rateRun(level, 2)).toBe(2);
+    expect(rateRun(level, 1)).toBe(1);
+
+    const once = recordStars(createProgress(), 1, 2);
+    expect(recordStars(once, 1, 1).stars['1']).toBe(2);
+    expect(recordStars(once, 1, 3).stars['1']).toBe(3);
   });
 
   it('积分不够时不能购买方向', () => {
@@ -93,34 +111,17 @@ describe('可玩 demo 的指令编排', () => {
     expect(groupPool([])).toEqual([]);
   });
 
-  it('追平参考解拿三星，星级只记录最好成绩', () => {
-    const level = makeLevel({
-      tiles: [row(3)],
-      player: { x: 0, y: 0 },
+  it('旧生成器仍然可用，给自由模式兜底', () => {
+    const level = generateLevel({
+      chapter: 1,
+      crateCount: 3,
+      bonusCrateCount: 0,
+      maxChainConcurrency: 1,
+      enabledMechanics: [],
+      maxMechanismDepth: 0,
+      commandRedundancy: 2,
+      seed: 20,
     });
-    level.referenceSolution.totalSteps = 11;
-    expect(parScore(level)).toBe(110);
-    expect(rateRun(level, 110)).toBe(3);
-    expect(rateRun(level, 66)).toBe(2);
-    expect(rateRun(level, 40)).toBe(1);
-
-    const once = recordStars(createProgress(), 1, 2);
-    expect(recordStars(once, 1, 1).stars['1']).toBe(2);
-    expect(recordStars(once, 1, 3).stars['1']).toBe(3);
-  });
-
-  it('二十关都能生成出有解的地图', () => {
-    for (const spec of CAMPAIGN) {
-      const level = generateLevel({
-        ...spec.profile,
-        seed: defaultSeed(spec.id),
-      });
-      expect(level.winCondition.requiredDestroyedCrates.length).toBe(
-        spec.profile.crateCount,
-      );
-      expect(
-        level.referenceSolution.commandSegments.flat().length,
-      ).toBeGreaterThan(0);
-    }
+    expect(level.winCondition.requiredDestroyedCrates).toHaveLength(3);
   });
 });

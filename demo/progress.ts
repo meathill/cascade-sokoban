@@ -1,3 +1,4 @@
+import { LEVEL_COUNT } from '../src/data/index.ts';
 import type { CommandType, LevelConfig } from '../src/types/game.ts';
 
 export type Speed = 'slow' | 'normal' | 'fast';
@@ -75,26 +76,24 @@ export function createProgress(): Progress {
   };
 }
 
-export function scoreRun(steps: number, cratesDestroyed: number): number {
-  if (steps <= 0 || cratesDestroyed <= 0) return 0;
-  return steps * 10 * cratesDestroyed;
+/** 通关固定分 */
+export function clearPoints(levelId: number): number {
+  return 20 + 5 * levelId;
 }
 
-export function clearBonus(levelId: number): number {
-  return 15 * levelId;
+export function starPoints(stars: number): number {
+  return stars * 15;
 }
 
-/** 参考解能拿到的分数，作为三星标准 */
-export function parScore(level: LevelConfig): number {
-  return level.referenceSolution.totalSteps * 10;
+export function bonusPoints(bonusCrates: number): number {
+  return bonusCrates * 30;
 }
 
-/** 一到三星：三星要追平参考解 */
-export function rateRun(level: LevelConfig, score: number): number {
-  const par = parScore(level);
-  if (score >= par) return 3;
-  if (score >= par * 0.6) return 2;
-  return 1;
+/** 一到三星：通关一星，星星过半两星，全收集三星 */
+export function rateRun(level: LevelConfig, collected: number): number {
+  const total = (level.stars ?? []).length;
+  if (total === 0 || collected >= total) return 3;
+  return collected * 2 >= total ? 2 : 1;
 }
 
 export function recordStars(
@@ -114,11 +113,7 @@ export function bankClear(
   attemptScore: number,
 ): { progress: Progress; gained: number } {
   const already = progress.cleared.includes(levelId);
-  const gained = pointsFor(
-    attemptScore + clearBonus(levelId),
-    progress.charmLevel,
-    already,
-  );
+  const gained = pointsFor(attemptScore, progress.charmLevel, already);
   const key = String(levelId);
   const best = progress.bestScore[key] ?? 0;
   return {
@@ -126,7 +121,7 @@ export function bankClear(
     progress: {
       ...progress,
       points: progress.points + gained,
-      unlocked: Math.max(progress.unlocked, Math.min(20, levelId + 1)),
+      unlocked: Math.max(progress.unlocked, Math.min(LEVEL_COUNT, levelId + 1)),
       cleared: already ? progress.cleared : [...progress.cleared, levelId],
       bestScore: { ...progress.bestScore, [key]: Math.max(best, attemptScore) },
     },

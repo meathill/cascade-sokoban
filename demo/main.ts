@@ -1,6 +1,11 @@
-import { generateLevel } from '../src/generator/index.ts';
-import type { LevelConfig } from '../src/types/game.ts';
-import { CAMPAIGN, defaultSeed, levelById } from './campaign.ts';
+import {
+  LEVEL_COUNT,
+  LEVELS,
+  levelEntry,
+  pickVariant,
+  toLevelConfig,
+} from '../src/data/index.ts';
+import type { CommandType, LevelConfig } from '../src/types/game.ts';
 import {
   pickCommand,
   playQueue,
@@ -26,10 +31,10 @@ import { renderMap, renderShop } from './view.ts';
 
 function show(next: Screen): void {
   game.screen = next;
-  showScreen(next, `第 ${game.levelId} 关 · ${levelById(game.levelId).title}`);
+  showScreen(next, `第 ${game.levelId} 关 · ${levelEntry(game.levelId).title}`);
   stage.setCover(next !== 'play');
   if (next === 'map') {
-    renderMap(el.mapHost, CAMPAIGN, game.progress, enterLevel);
+    renderMap(el.mapHost, LEVELS, game.progress, enterLevel);
   }
   if (next === 'shop') {
     renderShop(
@@ -57,11 +62,12 @@ function syncStageLayout(): void {
   stage.setInsets(Math.round(top), Math.round(Math.max(0, offset)));
 }
 
-function buildLevel(): LevelConfig {
-  const spec = levelById(game.levelId);
-  const seed =
-    game.progress.seeds[String(game.levelId)] ?? defaultSeed(game.levelId);
-  return generateLevel({ ...spec.profile, seed });
+/** 从固定数据里随机抽一个变体，交给引擎 */
+function loadLevel(id: number): LevelConfig {
+  const entry = levelEntry(id);
+  const variant = pickVariant(entry);
+  game.shopNeeds = [...variant.shopNeeds];
+  return toLevelConfig(entry, variant);
 }
 
 function enterLevel(id: number): void {
@@ -72,11 +78,11 @@ function enterLevel(id: number): void {
   game.attemptScore = 0;
   game.attemptBanked = false;
   game.undoSnapshot = null;
-  const session = openLevel(buildLevel(), {
+  const session = openLevel(loadLevel(id), {
     slotSize: game.progress.slotSize,
     extraCommands: game.progress.extraCommands,
   });
-  game.session = { ...session, message: levelById(id).blurb };
+  game.session = { ...session, message: levelEntry(id).blurb };
   game.appliedExtras = game.progress.extraCommands.length;
   el.result.hidden = true;
   stage.loadLevel(game.session.level, game.session.state);
@@ -145,7 +151,9 @@ function bind(): void {
     });
   };
   on('#btn-start', () => show('map'));
-  on('#btn-continue', () => enterLevel(Math.min(game.progress.unlocked, 20)));
+  on('#btn-continue', () =>
+    enterLevel(Math.min(game.progress.unlocked, LEVEL_COUNT)),
+  );
   on('#btn-home-shop', openShop);
   on('#btn-settings', openSettings);
   on('#nav-shop', openShop);
@@ -240,5 +248,5 @@ stage.onViewChange(() => {
 
 setSoundEnabled(game.progress.sound);
 bind();
-enterLevel(Math.min(game.progress.unlocked, 20));
+enterLevel(Math.min(game.progress.unlocked, LEVEL_COUNT));
 show('home');

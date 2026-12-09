@@ -112,6 +112,8 @@ button.chip:hover { filter: brightness(1.05); }
 
 .chip.gold { background: #fff3cf; color: #a86a00; }
 
+.chip.warn { background: #ffe1e6; color: #c22547; }
+
 .dot {
   position: absolute;
   top: -3px;

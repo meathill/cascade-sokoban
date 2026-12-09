@@ -12,6 +12,7 @@ import { BoardView } from './board.ts';
 import { Effects } from './effects.ts';
 import { Island } from './island.ts';
 import { PALETTE } from './palette.ts';
+import { StarsView } from './stars.ts';
 import { damp, Tweens } from './tween.ts';
 
 export interface SyncOptions {
@@ -57,6 +58,7 @@ export class Stage {
   private readonly tweens = new Tweens();
   private readonly effects = new Effects();
   private readonly actors = new Actors(this.tweens, this.effects);
+  private readonly stars = new StarsView();
   private readonly keyLight = new THREE.DirectionalLight('#fff2dc', 2.7);
   private readonly observer: ResizeObserver;
   private readonly orbit = {
@@ -116,6 +118,7 @@ export class Stage {
     this.scene.add(
       this.actors.group,
       this.actors.mechanismGroup,
+      this.stars.group,
       this.effects.group,
     );
 
@@ -135,6 +138,7 @@ export class Stage {
   loadLevel(level: LevelConfig, state: GameState): void {
     this.tweens.clear();
     this.effects.clear();
+    this.stars.clear();
     if (this.board) {
       this.scene.remove(this.board.group);
       this.board.dispose();
@@ -169,6 +173,7 @@ export class Stage {
       }
     }
     this.actors.sync(state, events, instant, options.command);
+    this.stars.sync(state, board);
     if (events.some((event) => event.type === 'VICTORY')) this.celebrate();
   }
 
@@ -341,6 +346,7 @@ export class Stage {
     this.tweens.update(dt);
     this.effects.update(dt);
     this.actors.update(dt, this.clock);
+    this.stars.update(this.clock);
     this.board?.update(this.clock);
     this.island?.update(this.clock);
     if (this.isCover && !this.drag) this.orbit.azimuth += dt * 0.1;

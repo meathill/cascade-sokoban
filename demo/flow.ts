@@ -1,14 +1,15 @@
+import { LEVEL_COUNT, levelEntry } from '../src/data/index.ts';
 import { expandCommands } from '../src/engine/simulator.ts';
 import type { CommandType, GameEvent } from '../src/types/game.ts';
-import { levelById } from './campaign.ts';
 import { flyToken, popIn } from './fly.ts';
 import { commandName } from './labels.ts';
 import {
   bankClear,
-  parScore,
+  bonusPoints,
+  clearPoints,
   rateRun,
   recordStars,
-  scoreRun,
+  starPoints,
   stepDelay,
 } from './progress.ts';
 import { canAfford, game, persist, stage } from './runtime.ts';
@@ -40,13 +41,41 @@ export function renderPlay(): void {
   const destroyed = current.state.destroyedCrateIds.filter((id) =>
     current.level.winCondition.requiredDestroyedCrates.includes(id),
   ).length;
+  const total = (current.level.stars ?? []).length;
+  const collected = current.state.collectedStarIds.length;
   el.progress.textContent = `主线 ${destroyed}/${required}`;
-  el.score.textContent = `得分 ${game.attemptScore} · 参考 ${parScore(current.level)}`;
+  el.score.textContent = `星星 ${collected}/${total} · 得分 ${game.attemptScore}`;
   el.slot.textContent = `${current.queue.length}/${current.slotSize}`;
   el.status.textContent = current.message;
   el.status.dataset.status = current.state.status;
   el.run.disabled = game.busy || current.queue.length === 0;
   el.statusShop.hidden = !isStuck() || !canAfford();
+  const lack = deficit(game.shopNeeds, current.pool);
+  el.needs.hidden = lack.length === 0;
+  el.needs.textContent = `还缺 ${lack
+    .map(([command, count]) => `${commandName(command)}×${count}`)
+    .join(' ')}`;
+}
+
+/** 这一关需要、但库存里还不够的指令 */
+function deficit(
+  needs: CommandType[],
+  pool: CommandType[],
+): Array<[CommandType, number]> {
+  const owned = new Map<CommandType, number>();
+  for (const command of pool) {
+    owned.set(command, (owned.get(command) ?? 0) + 1);
+  }
+  const wanted = new Map<CommandType, number>();
+  for (const command of needs) {
+    wanted.set(command, (wanted.get(command) ?? 0) + 1);
+  }
+  const result: Array<[CommandType, number]> = [];
+  for (const [command, count] of wanted) {
+    const lack = count - (owned.get(command) ?? 0);
+    if (lack > 0) result.push([command, lack]);
+  }
+  return result;
 }
 
 /** 指令用光或失败时，提示可以去商店补货 */
@@ -166,19 +195,24 @@ function finishRun(snapshot: PlaySession): void {
   const steps = session.state.stepsConsumed - snapshot.state.stepsConsumed;
   if (steps <= 0) return;
   const crates = countNewCrates(snapshot, session);
-  const gained = scoreRun(steps, crates);
-  game.attemptScore += gained;
   const status = session.state.status;
   if (status === 'VICTORY' && !game.attemptBanked) {
-    const stars = rateRun(session.level, game.attemptScore);
-    const result = bankClear(game.progress, game.levelId, game.attemptScore);
+    const collected = session.state.collectedStarIds.length;
+    const total = (session.level.stars ?? []).length;
+    const stars = rateRun(session.level, collected);
+    const score =
+      clearPoints(game.levelId) +
+      starPoints(collected) +
+      bonusPoints(session.state.bonusDestroyed);
+    game.attemptScore = score;
+    const result = bankClear(game.progress, game.levelId, score);
     game.attemptBanked = true;
     persist(recordStars(result.progress, game.levelId, stars));
     game.session = {
       ...session,
-      message: `这一串 ${steps} 步，拆了 ${crates} 只。通关！`,
+      message: `通关！星星 ${collected}/${total}，入账 ${result.gained} 积分。`,
     };
-    showResult(stars, result.gained);
+    showResult(stars, collected, total, result.gained);
     return;
   }
   const continuing = !status.startsWith('FAILED') && status !== 'VICTORY';
@@ -186,31 +220,35 @@ function finishRun(snapshot: PlaySession): void {
     ...session,
     state: continuing ? { ...session.state, status: 'READY' } : session.state,
     message: status.startsWith('FAILED')
-      ? `${session.message} 本关得分还没入账，可以悔棋或重置。`
-      : `这一串 ${steps} 步，拆了 ${crates} 只，得分 ${gained}。掉落已经进库存。`,
+      ? `${session.message} 本关星星还没入账，可以悔棋或重置。`
+      : `这一串 ${steps} 步，拆了 ${crates} 只。掉落已经进库存。`,
   };
 }
 
 /** 先放礼花，再弹结算卡引导去下一关或商店 */
-function showResult(stars: number, gained: number): void {
+function showResult(
+  stars: number,
+  collected: number,
+  total: number,
+  gained: number,
+): void {
   const session = game.session;
   if (!session) return;
   const runId = game.token;
-  const spec = levelById(game.levelId);
-  const par = parScore(session.level);
+  const entry = levelEntry(game.levelId);
   window.setTimeout(() => {
     if (game.token !== runId) return;
     query('#result-level').textContent =
-      `第 ${game.levelId} 关 · ${spec.title}`;
+      `第 ${game.levelId} 关 · ${entry.title}`;
     query('#result-title').textContent =
-      stars === 3 ? '完美通关' : stars === 2 ? '干得漂亮' : '通关';
+      stars === 3 ? '全部收集' : stars === 2 ? '还差几颗' : '通关';
     renderStars(query('#result-stars'), stars);
     query('#result-score').textContent = `${game.attemptScore} 分`;
     query('#result-detail').textContent =
       stars === 3
-        ? `追平参考解 ${par} 分 · 入账 ${gained} 积分`
-        : `参考解 ${par} 分，再快一点能拿三星 · 入账 ${gained} 积分`;
-    button('#next').hidden = game.levelId >= 20;
+        ? `星星 ${collected}/${total} 全部到手 · 入账 ${gained} 积分`
+        : `星星 ${collected}/${total}，还差 ${total - collected} 颗拿三星 · 入账 ${gained} 积分`;
+    button('#next').hidden = game.levelId >= LEVEL_COUNT;
     button('#result-shop').hidden = !canAfford();
     el.result.hidden = false;
   }, 3400);
