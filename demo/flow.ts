@@ -1,16 +1,18 @@
 import { LEVEL_COUNT, levelEntry } from '../src/data/index.ts';
 import { expandCommands } from '../src/engine/simulator.ts';
 import type { CommandType, GameEvent } from '../src/types/game.ts';
-import { flyToken, popIn } from './fly.ts';
+import { consumeToken, flyToken, popIn } from './fly.ts';
 import { commandName } from './labels.ts';
 import {
   bankClear,
   bonusPoints,
+  chainPoints,
   clearPoints,
   rateRun,
   recordStars,
   starPoints,
   stepDelay,
+  triggerPoints,
 } from './progress.ts';
 import { canAfford, game, persist, stage } from './runtime.ts';
 import {
@@ -36,7 +38,11 @@ export function renderPlay(): void {
   const current = game.session;
   if (!current) return;
   renderStacks(el.pool, current.pool, pickCommand);
-  renderQueue(el.queue, current.queue, current.slotSize, removeCommand);
+  // 执行中把还没消费的指令留在队列里，逐条播放消费动效
+  const shown = game.playback
+    ? game.playback.commands.slice(game.playback.index)
+    : current.queue;
+  renderQueue(el.queue, shown, current.slotSize, removeCommand);
   const required = current.level.winCondition.requiredDestroyedCrates.length;
   const destroyed = current.state.destroyedCrateIds.filter((id) =>
     current.level.winCondition.requiredDestroyedCrates.includes(id),
@@ -44,7 +50,7 @@ export function renderPlay(): void {
   const total = (current.level.stars ?? []).length;
   const collected = current.state.collectedStarIds.length;
   el.progress.textContent = `主线 ${destroyed}/${required}`;
-  el.score.textContent = `星星 ${collected}/${total} · 得分 ${game.attemptScore}`;
+  el.score.textContent = `星星 ${collected}/${total} · 得分 ${game.attemptScore + game.chainScore}`;
   el.slot.textContent = `${current.queue.length}/${current.slotSize}`;
   el.status.textContent = current.message;
   el.status.dataset.status = current.state.status;
@@ -127,13 +133,66 @@ export function removeCommand(index: number, source: HTMLElement): void {
   flyToken(from, stack.getBoundingClientRect(), command, () => popIn(stack));
 }
 
-function applyStep(command: CommandType): void {
+function applyStep(command: CommandType, ordinal: number): void {
   const session = game.session;
   if (!session) return;
   game.session = stepSession(session, command);
   stage.sync(game.session.state, game.session.lastEvents, { command });
   playStepSounds(game.session.lastEvents);
+  scoreChains(game.session.lastEvents, ordinal);
   renderPlay();
+}
+
+/** 长队列和机关连锁的奖励：队列第 5 条起每次消费加积分，机关连续触发越多次给得越多 */
+function scoreChains(events: GameEvent[], ordinal: number): void {
+  const fromQueue = chainPoints(ordinal);
+  if (fromQueue > 0) {
+    game.chainScore += fromQueue;
+    flashCombo(`队列 ×${ordinal}  +${fromQueue}`);
+  }
+  const triggers = events.filter(
+    (event) => event.type === 'MECHANISM_TRIGGERED',
+  ).length;
+  if (triggers === 0) {
+    game.triggerChain = 0;
+    return;
+  }
+  for (let index = 0; index < triggers; index += 1) {
+    game.triggerChain += 1;
+    const reward = triggerPoints(game.triggerChain);
+    game.chainScore += reward;
+    sfx.chain(game.triggerChain);
+    flashCombo(`机关连锁 ×${game.triggerChain}  +${reward}`);
+  }
+}
+
+function flashCombo(text: string): void {
+  el.combo.hidden = true;
+  el.combo.textContent = text;
+  // 重新触发一次入场动画
+  void el.combo.offsetWidth;
+  el.combo.hidden = false;
+  window.setTimeout(() => {
+    el.combo.hidden = true;
+  }, 900);
+}
+
+/** 队列里第一条指令被消费时的动效和音效 */
+function consumeQueueToken(ordinal: number): void {
+  const token = el.queue.querySelector<HTMLElement>('.queue-token');
+  if (!token) return;
+  const command = token.dataset.command as CommandType | undefined;
+  const rect = token.getBoundingClientRect();
+  if (command) consumeToken(rect, command, ordinal);
+  sfx.consume(ordinal);
+  if (ordinal >= 5) {
+    const tray = el.queue.closest('.tray');
+    if (tray instanceof HTMLElement) {
+      tray.classList.remove('shake');
+      void tray.offsetWidth;
+      tray.classList.add('shake');
+    }
+  }
 }
 
 function playStepSounds(events: GameEvent[]): void {
@@ -165,12 +224,18 @@ export async function playQueue(): Promise<void> {
   const snapshot = session;
   game.undoSnapshot = snapshot;
   game.undoScore = game.attemptScore;
+  game.undoChainScore = game.chainScore;
   const commands = expandCommands(session.queue);
   game.session = { ...session, queue: [] };
+  game.playback = { commands, index: 0 };
   renderPlay();
-  for (const command of commands) {
+  for (let index = 0; index < commands.length; index += 1) {
     if (game.token !== runId || !game.session) return;
-    applyStep(command);
+    const command = commands[index];
+    if (!command) continue;
+    consumeQueueToken(index + 1);
+    game.playback = { commands, index: index + 1 };
+    applyStep(command, index + 1);
     const status = game.session.state.status;
     if (status === 'FAILED_FELL_IN_PIT' && game.progress.ropeCharges > 0) {
       persist({
@@ -184,6 +249,7 @@ export async function playQueue(): Promise<void> {
     if (status === 'VICTORY' || status.startsWith('FAILED')) break;
     await delay(stepDelay(game.progress.speed));
   }
+  game.playback = null;
   if (game.token === runId && game.session) finishRun(snapshot);
   if (game.token === runId) game.busy = false;
   renderPlay();
@@ -199,7 +265,7 @@ function finishRun(snapshot: PlaySession): void {
   if (status === 'VICTORY' && game.freeMode) {
     const collected = session.state.collectedStarIds.length;
     const total = (session.level.stars ?? []).length;
-    game.attemptScore = starPoints(collected);
+    game.attemptScore = starPoints(collected) + game.chainScore;
     game.session = {
       ...session,
       message: `自由模式通关，星星 ${collected}/${total}。不计积分。`,
@@ -214,7 +280,8 @@ function finishRun(snapshot: PlaySession): void {
     const score =
       clearPoints(game.levelId) +
       starPoints(collected) +
-      bonusPoints(session.state.bonusDestroyed);
+      bonusPoints(session.state.bonusDestroyed) +
+      game.chainScore;
     game.attemptScore = score;
     const result = bankClear(game.progress, game.levelId, score);
     game.attemptBanked = true;
@@ -303,9 +370,11 @@ export async function playReference(): Promise<void> {
   stage.loadLevel(game.session.level, game.session.state);
   renderPlay();
   const reference = game.session.level.referenceSolution.commandSegments.flat();
-  for (const command of reference) {
+  for (let index = 0; index < reference.length; index += 1) {
     if (game.token !== runId || !game.session) return;
-    applyStep(command);
+    const command = reference[index];
+    if (!command) continue;
+    applyStep(command, index + 1);
     const status = game.session.state.status;
     if (status === 'VICTORY' || status.startsWith('FAILED')) break;
     await delay(stepDelay(game.progress.speed));
@@ -361,6 +430,8 @@ export function undoRun(): void {
   }
   persist({ ...game.progress, undoCharges: game.progress.undoCharges - 1 });
   game.attemptScore = game.undoScore;
+  game.chainScore = game.undoChainScore;
+  game.triggerChain = 0;
   game.session = { ...snapshot, message: '上一次执行已撤销。' };
   game.undoSnapshot = null;
   snapStage();

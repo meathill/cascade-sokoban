@@ -27,6 +27,14 @@ export const game = {
   appliedExtras: 0,
   /** 当前关卡需要从商店补的指令 */
   shopNeeds: [] as CommandType[],
+  /** 本关靠长队列和机关连锁攒下的积分 */
+  chainScore: 0,
+  /** 上一次执行前的连锁积分，悔棋时回退，防止反复刷分 */
+  undoChainScore: 0,
+  /** 当前这一串机关触发的次数，断一次就清零 */
+  triggerChain: 0,
+  /** 正在执行的队列：把还没消费掉的指令留在界面上 */
+  playback: null as { commands: CommandType[]; index: number } | null,
   /** 自由模式：不计入进度和积分 */
   freeMode: false,
   freeTitle: '',

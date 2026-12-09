@@ -87,6 +87,9 @@ function enterLevel(id: number): void {
   game.attemptScore = 0;
   game.attemptBanked = false;
   game.undoSnapshot = null;
+  game.chainScore = 0;
+  game.triggerChain = 0;
+  game.playback = null;
   const session = openLevel(loadLevel(id), {
     slotSize: game.progress.slotSize,
     extraCommands: game.progress.extraCommands,
@@ -113,6 +116,9 @@ function startFreeMode(): void {
   game.attemptScore = 0;
   game.attemptBanked = false;
   game.undoSnapshot = null;
+  game.chainScore = 0;
+  game.triggerChain = 0;
+  game.playback = null;
   game.shopNeeds = [];
   game.appliedExtras = game.progress.extraCommands.length;
   const session = openLevel(free.level, {

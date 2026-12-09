@@ -60,6 +60,19 @@ export const sfx = {
   fail(): void {
     blip(220, 0.4, 'sawtooth', 0.06, -140);
   },
+  /** 队列消费：前几条很轻，越往后音越高、越响 */
+  consume(ordinal: number): void {
+    if (ordinal < 5) {
+      blip(420 + ordinal * 30, 0.06, 'sine', 0.06);
+      return;
+    }
+    const extra = Math.min(8, ordinal - 4);
+    blip(520 + extra * 55, 0.12, 'triangle', 0.08 + extra * 0.008, 80);
+  },
+  /** 机关连锁：音阶一路往上 */
+  chain(count: number): void {
+    blip(660 + Math.min(10, count) * 70, 0.14, 'square', 0.06, 120);
+  },
   buy(): void {
     blip(880, 0.09, 'triangle', 0.08);
     blip(1320, 0.16, 'triangle', 0.08, 0, 0.08);

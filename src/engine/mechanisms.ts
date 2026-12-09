@@ -93,11 +93,17 @@ export function resolveMechanisms(state: GameState, events: GameEvent[]): void {
     const wasActive = Boolean(previous[mechanism.id]);
     const nowActive = Boolean(next[mechanism.id]);
     const rising = !wasActive && nowActive;
-    if (mechanism.actuator.type === 'PISTON' && rising) {
+    const fired =
+      (mechanism.actuator.type === 'PISTON' && rising) ||
+      (mechanism.actuator.type === 'REMOTE_CRUSHER' && rising) ||
+      (mechanism.actuator.type === 'GATE' && wasActive && !nowActive);
+    if (!fired) continue;
+    events.push({ type: 'MECHANISM_TRIGGERED', mechanismId: mechanism.id });
+    if (mechanism.actuator.type === 'PISTON') {
       applyPiston(state, mechanism, events);
-    } else if (mechanism.actuator.type === 'REMOTE_CRUSHER' && rising) {
+    } else if (mechanism.actuator.type === 'REMOTE_CRUSHER') {
       applyCrusher(state, mechanism, events);
-    } else if (mechanism.actuator.type === 'GATE' && wasActive && !nowActive) {
+    } else {
       squeeze(state, mechanism.actuator.x, mechanism.actuator.y, events);
     }
   }

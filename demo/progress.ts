@@ -89,6 +89,16 @@ export function bonusPoints(bonusCrates: number): number {
   return bonusCrates * 30;
 }
 
+/** 队列第 5 条起，每次消费都给积分，越长越多 */
+export function chainPoints(ordinal: number): number {
+  return ordinal >= 5 ? (ordinal - 4) * 5 : 0;
+}
+
+/** 机关连续触发，第 n 次给 n × 10 */
+export function triggerPoints(chain: number): number {
+  return chain * 10;
+}
+
 /** 一到三星：通关一星，星星过半两星，全收集三星 */
 export function rateRun(level: LevelConfig, collected: number): number {
   const total = (level.stars ?? []).length;

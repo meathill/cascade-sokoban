@@ -55,6 +55,61 @@ export function flyToken(
   animation.oncancel = finish;
 }
 
+/**
+ * 队列里的指令被消费掉。
+ * 前几条只是淡出，越往后抖动、膨胀、旋转越明显，配合音效鼓励排长队列。
+ */
+export function consumeToken(
+  rect: DOMRect,
+  command: CommandType,
+  ordinal: number,
+): void {
+  const ghost = document.createElement('span');
+  ghost.className = 'token consume';
+  ghost.dataset.command = command;
+  const glyph = document.createElement('i');
+  glyph.className = 'glyph';
+  glyph.style.backgroundImage = `url(${glyphDataUrl(command)})`;
+  ghost.append(glyph);
+  ghost.style.left = `${rect.left}px`;
+  ghost.style.top = `${rect.top}px`;
+  ghost.style.width = `${rect.width}px`;
+  ghost.style.height = `${rect.height}px`;
+  document.body.append(ghost);
+
+  const intensity = Math.max(0, Math.min(1, (ordinal - 3) / 6));
+  const frames =
+    ordinal < 4
+      ? [
+          { transform: 'scale(1)', opacity: 1 },
+          { transform: 'scale(0.5)', opacity: 0 },
+        ]
+      : [
+          { transform: 'scale(1) rotate(0deg)', opacity: 1 },
+          {
+            transform: `scale(${1.3 + intensity * 0.5}) rotate(${12 + intensity * 16}deg)`,
+            opacity: 1,
+            offset: 0.35,
+          },
+          {
+            transform: `scale(${1.1 + intensity * 0.3}) rotate(${-10 - intensity * 12}deg)`,
+            opacity: 1,
+            offset: 0.65,
+          },
+          {
+            transform: `scale(${1.8 + intensity}) rotate(${20 + intensity * 24}deg)`,
+            opacity: 0,
+          },
+        ];
+  const animation = ghost.animate(frames, {
+    duration: 220 + intensity * 320,
+    easing: 'cubic-bezier(0.3, 1.5, 0.5, 1)',
+  });
+  const done = (): void => ghost.remove();
+  animation.onfinish = done;
+  animation.oncancel = done;
+}
+
 /** 元素出现时弹一下 */
 export function popIn(node: HTMLElement): void {
   node.animate(

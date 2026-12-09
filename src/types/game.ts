@@ -133,6 +133,7 @@ export type GameEvent =
     }
   | { type: 'CRATE_WASTED'; crateId: string; x: number; y: number }
   | { type: 'STAR_COLLECTED'; starId: string }
+  | { type: 'MECHANISM_TRIGGERED'; mechanismId: string }
   | { type: 'PLAYER_FELL' }
   | { type: 'PLAYER_CRUSHED' }
   | { type: 'VICTORY'; bonusDestroyed: number };
