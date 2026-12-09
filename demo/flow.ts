@@ -196,6 +196,17 @@ function finishRun(snapshot: PlaySession): void {
   if (steps <= 0) return;
   const crates = countNewCrates(snapshot, session);
   const status = session.state.status;
+  if (status === 'VICTORY' && game.freeMode) {
+    const collected = session.state.collectedStarIds.length;
+    const total = (session.level.stars ?? []).length;
+    game.attemptScore = starPoints(collected);
+    game.session = {
+      ...session,
+      message: `自由模式通关，星星 ${collected}/${total}。不计积分。`,
+    };
+    showResult(3, collected, total, 0);
+    return;
+  }
   if (status === 'VICTORY' && !game.attemptBanked) {
     const collected = session.state.collectedStarIds.length;
     const total = (session.level.stars ?? []).length;
@@ -235,11 +246,12 @@ function showResult(
   const session = game.session;
   if (!session) return;
   const runId = game.token;
-  const entry = levelEntry(game.levelId);
+  const entry = game.freeMode ? null : levelEntry(game.levelId);
   window.setTimeout(() => {
     if (game.token !== runId) return;
-    query('#result-level').textContent =
-      `第 ${game.levelId} 关 · ${entry.title}`;
+    query('#result-level').textContent = entry
+      ? `第 ${game.levelId} 关 · ${entry.title}`
+      : `自由模式 · ${game.freeTitle}`;
     query('#result-title').textContent =
       stars === 3 ? '全部收集' : stars === 2 ? '还差几颗' : '通关';
     renderStars(query('#result-stars'), stars);
@@ -248,8 +260,11 @@ function showResult(
       stars === 3
         ? `星星 ${collected}/${total} 全部到手 · 入账 ${gained} 积分`
         : `星星 ${collected}/${total}，还差 ${total - collected} 颗拿三星 · 入账 ${gained} 积分`;
-    button('#next').hidden = game.levelId >= LEVEL_COUNT;
-    button('#result-shop').hidden = !canAfford();
+    button('#next').hidden = game.freeMode || game.levelId >= LEVEL_COUNT;
+    button('#result-shop').hidden = game.freeMode || !canAfford();
+    button('#result-retry').textContent = game.freeMode
+      ? '再来一张'
+      : '再玩一次';
     el.result.hidden = false;
   }, 3400);
 }

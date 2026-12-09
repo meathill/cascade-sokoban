@@ -27,6 +27,9 @@ export const game = {
   appliedExtras: 0,
   /** 当前关卡需要从商店补的指令 */
   shopNeeds: [] as CommandType[],
+  /** 自由模式：不计入进度和积分 */
+  freeMode: false,
+  freeTitle: '',
   token: 0,
   busy: false,
 };

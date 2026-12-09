@@ -5,7 +5,7 @@ import {
   pickVariant,
   toLevelConfig,
 } from '../src/data/index.ts';
-import type { CommandType, LevelConfig } from '../src/types/game.ts';
+import type { LevelConfig } from '../src/types/game.ts';
 import {
   pickCommand,
   playQueue,
@@ -15,6 +15,7 @@ import {
   showHint,
   undoRun,
 } from './flow.ts';
+import { generateFreeLevel } from './free-mode.ts';
 import { commandName } from './labels.ts';
 import {
   buy,
@@ -31,7 +32,12 @@ import { renderMap, renderShop } from './view.ts';
 
 function show(next: Screen): void {
   game.screen = next;
-  showScreen(next, `第 ${game.levelId} 关 · ${levelEntry(game.levelId).title}`);
+  showScreen(
+    next,
+    game.freeMode
+      ? `自由模式 · ${game.freeTitle}`
+      : `第 ${game.levelId} 关 · ${levelEntry(game.levelId).title}`,
+  );
   stage.setCover(next !== 'play');
   if (next === 'map') {
     renderMap(el.mapHost, LEVELS, game.progress, enterLevel);
@@ -72,6 +78,7 @@ function loadLevel(id: number): LevelConfig {
 
 function enterLevel(id: number): void {
   if (id > game.progress.unlocked) return;
+  game.freeMode = false;
   game.token += 1;
   game.busy = false;
   game.levelId = id;
@@ -86,6 +93,36 @@ function enterLevel(id: number): void {
   game.appliedExtras = game.progress.extraCommands.length;
   el.result.hidden = true;
   stage.loadLevel(game.session.level, game.session.state);
+  show('play');
+}
+
+function startFreeMode(): void {
+  const free = generateFreeLevel();
+  if (!free) {
+    el.settings.hidden = true;
+    show('home');
+    return;
+  }
+  game.token += 1;
+  game.busy = false;
+  game.freeMode = true;
+  game.freeTitle = free.title;
+  game.levelId = 0;
+  game.attemptScore = 0;
+  game.attemptBanked = false;
+  game.undoSnapshot = null;
+  game.shopNeeds = [];
+  game.appliedExtras = game.progress.extraCommands.length;
+  const session = openLevel(free.level, {
+    slotSize: game.progress.slotSize,
+    extraCommands: game.progress.extraCommands,
+  });
+  game.session = {
+    ...session,
+    message: `自由模式，不计积分。生成用了 ${free.attempts} 次尝试、${Math.round(free.ms)} 毫秒。`,
+  };
+  el.result.hidden = true;
+  stage.loadLevel(free.level, game.session.state);
   show('play');
 }
 
@@ -154,6 +191,7 @@ function bind(): void {
   on('#btn-continue', () =>
     enterLevel(Math.min(game.progress.unlocked, LEVEL_COUNT)),
   );
+  on('#btn-free', startFreeMode);
   on('#btn-home-shop', openShop);
   on('#btn-settings', openSettings);
   on('#nav-shop', openShop);
@@ -170,7 +208,10 @@ function bind(): void {
     el.result.hidden = true;
     openShop();
   });
-  on('#result-retry', () => enterLevel(game.levelId));
+  on('#result-retry', () => {
+    if (game.freeMode) startFreeMode();
+    else enterLevel(game.levelId);
+  });
   on('#settings-close', () => {
     el.settings.hidden = true;
   });
