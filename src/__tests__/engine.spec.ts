@@ -162,6 +162,158 @@ describe('状态机核心规则', () => {
     expect(second.status).toBe('READY');
   });
 
+  it('水域不可通行，箱子也推不进去', () => {
+    const level = makeLevel({
+      tiles: [row(3, { 1: 'WATER' })],
+      player: { x: 0, y: 0 },
+    });
+    expect(step(createInitialState(level), 'RIGHT').state.player).toMatchObject(
+      {
+        x: 0,
+        y: 0,
+      },
+    );
+
+    const withCrate = makeLevel({
+      tiles: [row(3, { 2: 'WATER' })],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 1, 0)],
+    });
+    const blocked = step(createInitialState(withCrate), 'RIGHT');
+    expect(blocked.state.player).toMatchObject({ x: 0, y: 0 });
+    expect(blocked.state.crates[0]).toMatchObject({ x: 1, y: 0 });
+  });
+
+  it('箱子推进沙地就卡住，只有大力能再推一格', () => {
+    const level = makeLevel({
+      tiles: [row(4, { 2: 'SAND' })],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 1, 0)],
+    });
+    const pushed = step(createInitialState(level), 'RIGHT');
+    expect(pushed.state.crates[0]).toMatchObject({ x: 2, y: 0 });
+    const stuck = step(pushed.state, 'RIGHT');
+    expect(stuck.state.player).toMatchObject({ x: 1, y: 0 });
+    expect(stuck.state.crates[0]).toMatchObject({ x: 2, y: 0 });
+
+    const freed = step(step(stuck.state, 'POWER').state, 'RIGHT');
+    expect(freed.state.crates[0]).toMatchObject({ x: 3, y: 0 });
+    expect(freed.state.power).toBe(false);
+  });
+
+  it('传送门对玩家和箱子都生效，出口被占时进不去', () => {
+    const portal = { id: 'p', a: { x: 2, y: 0 }, b: { x: 4, y: 0 } };
+    const level = makeLevel({
+      tiles: [row(5)],
+      player: { x: 0, y: 0 },
+      portals: [portal],
+    });
+    const first = step(createInitialState(level), 'RIGHT');
+    const warped = step(first.state, 'RIGHT');
+    expect(warped.state.player).toMatchObject({ x: 4, y: 0 });
+
+    const withCrate = makeLevel({
+      tiles: [row(5)],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 1, 0)],
+      portals: [portal],
+    });
+    const crateWarped = step(createInitialState(withCrate), 'RIGHT');
+    expect(crateWarped.state.crates[0]).toMatchObject({ x: 4, y: 0 });
+    expect(crateWarped.state.player).toMatchObject({ x: 1, y: 0 });
+
+    const occupied = makeLevel({
+      tiles: [row(5)],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 4, 0)],
+      portals: [portal],
+    });
+    const refused = step(createInitialState(occupied), 'RIGHT');
+    expect(refused.state.player).toMatchObject({ x: 1, y: 0 });
+    expect(refused.state.crates[0]).toMatchObject({ x: 4, y: 0 });
+  });
+
+  it('单向通道只允许指定方向进入', () => {
+    const level = makeLevel({
+      tiles: [row(4)],
+      player: { x: 0, y: 0 },
+      oneWays: [{ x: 2, y: 0, direction: 'RIGHT' }],
+    });
+    const forward = step(
+      step(createInitialState(level), 'RIGHT').state,
+      'RIGHT',
+    );
+    expect(forward.state.player).toMatchObject({ x: 2, y: 0 });
+
+    const backward = step(forward.state, 'LEFT');
+    expect(backward.state.player).toMatchObject({ x: 1, y: 0 });
+
+    const fromFar = makeLevel({
+      tiles: [row(4)],
+      player: { x: 3, y: 0 },
+      oneWays: [{ x: 2, y: 0, direction: 'RIGHT' }],
+    });
+    expect(
+      step(createInitialState(fromFar), 'LEFT').state.player,
+    ).toMatchObject({
+      x: 3,
+      y: 0,
+    });
+  });
+
+  it('星星在实体停稳时收集，滑行经过不算', () => {
+    const walked = makeLevel({
+      tiles: [row(3)],
+      player: { x: 0, y: 0 },
+      stars: [{ id: 's1', x: 1, y: 0 }],
+    });
+    const stepped = step(createInitialState(walked), 'RIGHT');
+    expect(stepped.state.collectedStarIds).toEqual(['s1']);
+    expect(stepped.events).toContainEqual({
+      type: 'STAR_COLLECTED',
+      starId: 's1',
+    });
+    expect(step(stepped.state, 'LEFT').state.collectedStarIds).toEqual(['s1']);
+
+    const pushed = makeLevel({
+      tiles: [row(3)],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 1, 0)],
+      stars: [{ id: 's2', x: 2, y: 0 }],
+    });
+    expect(
+      step(createInitialState(pushed), 'RIGHT').state.collectedStarIds,
+    ).toEqual(['s2']);
+
+    const slid = makeLevel({
+      tiles: [row(4, { 1: 'ICE', 2: 'ICE' })],
+      player: { x: 0, y: 0 },
+      stars: [{ id: 's3', x: 2, y: 0 }],
+    });
+    const afterSlide = step(createInitialState(slid), 'RIGHT');
+    expect(afterSlide.state.player).toMatchObject({ x: 3, y: 0 });
+    expect(afterSlide.state.collectedStarIds).toEqual([]);
+  });
+
+  it('活塞把箱子推到星星上也能收集', () => {
+    const level = makeLevel({
+      tiles: [row(4)],
+      player: { x: 0, y: 0 },
+      crates: [resource('box', 2, 0)],
+      stars: [{ id: 's4', x: 3, y: 0 }],
+      mechanisms: [
+        {
+          id: 'piston',
+          trigger: { type: 'ONCE_PLATE', x: 1, y: 0 },
+          actuator: { type: 'PISTON', x: 2, y: 0, pushDirection: 'RIGHT' },
+        },
+      ],
+    });
+    const result = step(createInitialState(level), 'RIGHT');
+    expect(result.state.crates[0]).toMatchObject({ x: 3, y: 0 });
+    expect(result.state.collectedStarIds).toEqual(['s4']);
+  });
+
   it('玩家走入坑判定失败', () => {
     const level = makeLevel({
       tiles: [row(2, { 1: 'PIT' })],

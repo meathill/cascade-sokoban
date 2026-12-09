@@ -25,6 +25,8 @@ const TILE_GLYPH: Record<TileType, string> = {
   ICE: '~',
   TARGET_CRUSH: 'X',
   VOID: ' ',
+  WATER: '~',
+  SAND: ':',
 };
 
 function parseArgs(argv: string[]): CliArgs {

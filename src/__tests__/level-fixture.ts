@@ -3,6 +3,9 @@ import type {
   Crate,
   LevelConfig,
   MechanismLink,
+  OneWay,
+  Portal,
+  Star,
   TileType,
 } from '../types/game.ts';
 
@@ -22,6 +25,9 @@ export function makeLevel(options: {
   required?: string[];
   bonus?: string[];
   targetIds?: Record<string, string>;
+  stars?: Star[];
+  portals?: Portal[];
+  oneWays?: OneWay[];
 }): LevelConfig {
   const height = options.tiles.length;
   const width = options.tiles[0]?.length ?? 0;
@@ -39,6 +45,9 @@ export function makeLevel(options: {
     initialCommands: options.initialCommands ?? [],
     crates: options.crates ?? [],
     mechanisms: options.mechanisms ?? [],
+    stars: options.stars ?? [],
+    portals: options.portals ?? [],
+    oneWays: options.oneWays ?? [],
     winCondition: {
       requiredDestroyedCrates: options.required ?? [],
       bonusCrateIds: options.bonus ?? [],

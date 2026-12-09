@@ -9,7 +9,33 @@ export type TileType =
   | 'PIT'
   | 'FILLED_PIT'
   | 'ICE'
-  | 'TARGET_CRUSH';
+  | 'TARGET_CRUSH'
+  /** 水域：不可通行 */
+  | 'WATER'
+  /** 沙地：人能走，箱子推上去就卡住 */
+  | 'SAND';
+
+export interface Cell {
+  x: number;
+  y: number;
+}
+
+/** 星星：实体静止在它上面就收集 */
+export interface Star extends Cell {
+  id: string;
+}
+
+/** 传送门：a 进 b 出，对玩家和箱子都生效 */
+export interface Portal {
+  id: string;
+  a: Cell;
+  b: Cell;
+}
+
+/** 单向通道：只能按 direction 方向进入 */
+export interface OneWay extends Cell {
+  direction: Direction;
+}
 
 export type CrateType = 'RESOURCE' | 'STONE' | 'BONUS';
 
@@ -57,6 +83,9 @@ export interface LevelConfig {
   initialCommands: CommandType[];
   crates: Crate[];
   mechanisms: MechanismLink[];
+  stars?: Star[];
+  portals?: Portal[];
+  oneWays?: OneWay[];
   /** 通关条件：所有主线 RESOURCE 箱子被摧毁 */
   winCondition: {
     requiredDestroyedCrates: string[];
@@ -102,6 +131,7 @@ export type GameEvent =
       drops: CommandType[];
     }
   | { type: 'CRATE_WASTED'; crateId: string; x: number; y: number }
+  | { type: 'STAR_COLLECTED'; starId: string }
   | { type: 'PLAYER_FELL' }
   | { type: 'PLAYER_CRUSHED' }
   | { type: 'VICTORY'; bonusDestroyed: number };
@@ -113,6 +143,10 @@ export interface GameState {
   player: { x: number; y: number; facing: Direction };
   crates: Crate[];
   mechanisms: MechanismLink[];
+  stars: Star[];
+  collectedStarIds: string[];
+  portals: Portal[];
+  oneWays: OneWay[];
   mechanismActive: Record<string, boolean>;
   availableCommands: CommandType[];
   destroyedCrateIds: string[];

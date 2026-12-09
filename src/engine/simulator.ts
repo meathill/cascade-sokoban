@@ -59,6 +59,14 @@ export function createInitialState(level: LevelConfig): GameState {
       ...crate,
       drops: [...crate.drops],
     })),
+    stars: (level.stars ?? []).map((star) => ({ ...star })),
+    collectedStarIds: [],
+    portals: (level.portals ?? []).map((portal) => ({
+      id: portal.id,
+      a: { ...portal.a },
+      b: { ...portal.b },
+    })),
+    oneWays: (level.oneWays ?? []).map((oneWay) => ({ ...oneWay })),
     mechanisms: level.mechanisms.map((mechanism) => ({
       ...mechanism,
       trigger: { ...mechanism.trigger },
