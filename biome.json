@@ -1,7 +1,13 @@
 {
   "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
   "files": {
-    "includes": ["src/**/*.ts", "demo/**/*.ts", "*.json", "vitest.config.ts"]
+    "includes": [
+      "src/**/*.ts",
+      "demo/**/*.ts",
+      "scripts/**/*.ts",
+      "*.json",
+      "vitest.config.ts"
+    ]
   },
   "formatter": {
     "indentStyle": "space",
