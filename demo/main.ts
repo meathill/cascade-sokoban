@@ -289,6 +289,12 @@ function goBack(): void {
   show('home');
 }
 
+function bindBackdrop(modal: HTMLElement, close: () => void): void {
+  modal.addEventListener('click', (event) => {
+    if (event.target === modal) close();
+  });
+}
+
 function bind(): void {
   const on = (selector: string, handler: () => void): void => {
     button(selector).addEventListener('click', () => {
@@ -323,6 +329,24 @@ function bind(): void {
   });
   on('#settings-close', () => {
     el.settings.hidden = true;
+  });
+  on('#settings-x', () => {
+    el.settings.hidden = true;
+  });
+  on('#cheat-x', () => {
+    el.cheat.hidden = true;
+  });
+  // 点卡片以外的空白处也能关掉，符合常见习惯
+  bindBackdrop(el.settings, () => {
+    el.settings.hidden = true;
+  });
+  bindBackdrop(el.cheat, () => {
+    el.cheat.hidden = true;
+  });
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    el.settings.hidden = true;
+    el.cheat.hidden = true;
   });
   on('#wipe', () => {
     if (!window.confirm('清空积分、道具和通关记录？')) return;
