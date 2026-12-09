@@ -64,7 +64,7 @@ export function createProgress(): Progress {
     extraCommands: [],
     charmLevel: 0,
     ropeCharges: 0,
-    undoCharges: 0,
+    undoCharges: 3,
     scoutCharges: 0,
     unlocked: 1,
     cleared: [],

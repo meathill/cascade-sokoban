@@ -48,16 +48,31 @@ describe('关卡数据', () => {
     }
   });
 
-  it('抽掉一条初始指令就不能通关', () => {
+  it('开局指令比参考解多几条，留出试错余地', () => {
     for (const entry of LEVELS.filter((item) => !item.requiresShop)) {
       const variant = entry.variants[0];
       if (!variant) continue;
-      const level = toLevelConfig(entry, variant);
-      level.initialCommands = level.initialCommands.slice(0, -1);
+      const first = variant.referenceSolution.commandSegments[0] ?? [];
       expect(
-        replay(level, level.referenceSolution.commandSegments).status,
+        variant.initialCommands.length,
         `第 ${entry.id} 关`,
-      ).not.toBe('VICTORY');
+      ).toBeGreaterThan(first.length);
+    }
+  });
+
+  it('出生点上不摆箱子和终点', () => {
+    for (const entry of LEVELS) {
+      for (const variant of entry.variants) {
+        const level = toLevelConfig(entry, variant);
+        const { x, y } = level.playerStart;
+        expect(
+          level.crates.some((crate) => crate.x === x && crate.y === y),
+          `第 ${entry.id} 关`,
+        ).toBe(false);
+        expect(level.grid.tiles[y]?.[x], `第 ${entry.id} 关`).not.toBe(
+          'TARGET_CRUSH',
+        );
+      }
     }
   });
 

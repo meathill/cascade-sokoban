@@ -86,6 +86,8 @@ class World {
     this.tiles = map.tiles.map((row) => row.slice());
     this.player = start;
     this.walked.add(key(start));
+    // 出生点上不摆任何东西，否则玩家会压着终点或箱子出生，看不出来
+    this.reserved.add(key(start));
   }
 
   get width(): number {
@@ -737,15 +739,20 @@ export function buildLevel(
     tail.push(...world.plan.slice(cursor));
   }
 
+  // 冗余优先重复这一段本来就要用的指令，走错一步还有机会补救
+  const spare = (segment: CommandType[] | undefined): CommandType[] =>
+    Array.from({ length: design.redundancy }, () =>
+      segment && segment.length > 0 ? rng.pick(segment) : rng.pick(DIRECTIONS),
+    );
+
   for (let index = 0; index < segments.length - 1; index += 1) {
     const crate = world.crates.find((item) => item.id === marks[index]?.id);
     if (!crate) return fail('分段时找不到箱子');
-    crate.drops = [...(segments[index + 1] ?? [])];
-    for (let extra = 0; extra < design.redundancy; extra += 1)
-      crate.drops.push('WAIT');
+    const next = segments[index + 1];
+    crate.drops = [...(next ?? []), ...spare(next)];
   }
 
-  draft.initialCommands = [...(segments[0] ?? [])];
+  draft.initialCommands = [...(segments[0] ?? []), ...spare(segments[0])];
   draft.referenceSolution = {
     totalSteps: world.plan.length,
     commandSegments: segments,
@@ -757,11 +764,6 @@ export function buildLevel(
   const stars = placeStars(draft, world.plan, design, rng);
   if (stars.length < design.stars) return fail(`星星只放下 ${stars.length} 颗`);
   draft.stars = stars;
-
-  const starved = structuredClone(draft);
-  starved.initialCommands = starved.initialCommands.slice(0, -1);
-  if (replay(starved, segments).status === 'VICTORY')
-    return fail('抽掉一条初始指令仍然通关');
 
   return { level: draft, plan: world.plan };
 }

@@ -46,15 +46,12 @@ describe('关卡摆放与求解', () => {
     expect(level.initialCommands.length).toBeGreaterThan(0);
   });
 
-  it('抽掉一条初始指令就不能通关', () => {
+  it('开局指令比参考解多几条，留出试错余地', () => {
     const built = build(5);
     expect(built).not.toBeNull();
     if (!built) return;
-    const starved = structuredClone(built.level);
-    starved.initialCommands = starved.initialCommands.slice(0, -1);
-    expect(
-      replay(starved, built.level.referenceSolution.commandSegments).status,
-    ).not.toBe('VICTORY');
+    const first = built.level.referenceSolution.commandSegments[0] ?? [];
+    expect(built.level.initialCommands.length).toBeGreaterThan(first.length);
   });
 
   it('机关关卡也能摆出来并通关', () => {
