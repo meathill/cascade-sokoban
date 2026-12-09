@@ -2,50 +2,119 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Cascade Sokoban</title>
     <link rel="stylesheet" href="./style.css" />
   </head>
   <body>
-    <header>
-      <p class="eyebrow">Project Cascade</p>
-      <h1>推箱子</h1>
-      <p class="lede">开局只有几条指令。把资源箱推进碎箱点，或用机关拆掉它，掉落的指令才能走得更远。</p>
+    <div id="stage3d" class="stage3d"></div>
+
+    <header id="bar" class="bar" hidden>
+      <button id="back" class="icon-btn" type="button" aria-label="返回">←</button>
+      <strong id="bar-title">关卡</strong>
+      <span class="bar-spacer"></span>
+      <span id="points" class="chip gold">0 积分</span>
+      <button id="nav-shop" class="chip" type="button">
+        商店<i id="shop-dot" class="dot" hidden></i>
+      </button>
+      <button id="nav-settings" class="chip" type="button">设置</button>
     </header>
-    <main>
-      <section class="stage">
-        <div id="board" class="board" aria-label="棋盘"></div>
+
+    <section id="screen-home" class="screen home">
+      <div class="cover">
+        <div class="cover-top">
+          <p class="eyebrow">Project Cascade</p>
+          <h1>推箱子</h1>
+          <p class="tagline">排好指令，让小熊把箱子一只只拆掉</p>
+        </div>
+        <nav class="menu">
+          <button id="btn-continue" class="btn primary big" type="button" hidden>继续游戏</button>
+          <button id="btn-start" class="btn big" type="button">开始游戏</button>
+          <button id="btn-home-shop" class="btn" type="button">商店</button>
+          <button id="btn-settings" class="btn ghost" type="button">设置</button>
+        </nav>
+      </div>
+    </section>
+
+    <section id="screen-map" class="screen panel-screen" hidden>
+      <div class="panel">
+        <p class="hint">每关随机生成，保证有解。追平参考解拿三星。</p>
+        <div id="map" class="level-grid"></div>
+      </div>
+    </section>
+
+    <section id="screen-shop" class="screen panel-screen" hidden>
+      <div class="panel">
+        <p id="shop-error" class="hint"></p>
+        <div id="shop" class="shop-grid"></div>
+      </div>
+    </section>
+
+    <main id="screen-play" class="screen play" hidden>
+      <div class="play-info">
+        <span id="progress" class="chip"></span>
+        <span id="score" class="chip gold"></span>
+      </div>
+      <div class="play-bottom">
         <p id="status" class="status"></p>
-      </section>
-      <aside>
-        <div class="row">
-          <label>章节 <select id="chapter"></select></label>
-          <label>种子 <input id="seed" type="number" min="1" value="1" /></label>
+        <button id="status-shop" class="btn small" type="button" hidden>去商店补货</button>
+        <div class="tray">
+          <section class="tray-block">
+            <h2>库存<small>点一下飞进队列</small></h2>
+            <div id="pool" class="stacks"></div>
+          </section>
+          <section class="tray-block grow">
+            <h2>队列<span id="slot"></span></h2>
+            <div id="queue" class="queue"></div>
+          </section>
+          <button id="run" class="btn primary run" type="button">执行</button>
         </div>
-        <div class="row">
-          <button id="new" type="button">换一关</button>
-          <button id="reset" type="button">重置</button>
-          <button id="solve" type="button">播放参考解</button>
+        <div class="actions">
+          <button id="reset" class="btn ghost small" type="button">重置</button>
+          <button id="undo" class="btn ghost small" type="button">悔棋</button>
+          <button id="hint" class="btn ghost small" type="button">路标</button>
+          <button id="solve" class="btn ghost small" type="button">演示</button>
         </div>
-        <p id="meta" class="meta"></p>
-        <h2>库存</h2>
-        <div id="pool" class="tokens"></div>
-        <h2>队列</h2>
-        <div id="queue" class="tokens"></div>
-        <button id="run" class="run" type="button">执行队列</button>
-        <p class="hint">方向键从库存取对应指令，退格撤回队尾，回车执行。点队列里的指令可以放回库存。</p>
-        <h2>箱子</h2>
-        <ul id="crates"></ul>
-        <ul class="legend">
-          <li><i class="swatch player"></i>人</li>
-          <li><i class="swatch crate"></i>资源箱</li>
-          <li><i class="swatch stone"></i>石箱</li>
-          <li><i class="swatch target"></i>碎箱点</li>
-          <li><i class="swatch pit"></i>坑</li>
-          <li><i class="swatch ice"></i>冰</li>
-        </ul>
-      </aside>
+      </div>
     </main>
+
+    <div id="modal-result" class="modal" hidden>
+      <div class="card result">
+        <p id="result-level" class="eyebrow"></p>
+        <h2 id="result-title">通关</h2>
+        <div id="result-stars" class="stars"></div>
+        <p id="result-score" class="result-score"></p>
+        <p id="result-detail" class="hint"></p>
+        <div class="modal-actions">
+          <button id="next" class="btn primary" type="button">下一关</button>
+          <button id="result-shop" class="btn" type="button">去商店强化</button>
+          <button id="result-retry" class="btn ghost" type="button">再玩一次</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="modal-settings" class="modal" hidden>
+      <div class="card">
+        <h2>设置</h2>
+        <label class="field">
+          <span>音效</span>
+          <input id="set-sound" type="checkbox" />
+        </label>
+        <label class="field">
+          <span>动画速度</span>
+          <select id="set-speed">
+            <option value="slow">慢</option>
+            <option value="normal">正常</option>
+            <option value="fast">快</option>
+          </select>
+        </label>
+        <div class="modal-actions">
+          <button id="wipe" class="btn ghost" type="button">清空存档</button>
+          <button id="settings-close" class="btn primary" type="button">好</button>
+        </div>
+      </div>
+    </div>
+
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

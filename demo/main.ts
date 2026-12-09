@@ -1,248 +1,244 @@
 import { generateLevel } from '../src/generator/index.ts';
-import type { CommandType, LevelConfig } from '../src/types/game.ts';
-import { renderBoard } from './board.ts';
-import { commandLabel } from './labels.ts';
-import { listChapters, presetFor } from './presets.ts';
+import type { LevelConfig } from '../src/types/game.ts';
+import { CAMPAIGN, defaultSeed, levelById } from './campaign.ts';
 import {
-  dequeue,
-  dequeueLast,
-  enqueue,
-  enqueueFirst,
-  openLevel,
-  type PlaySession,
-  runNext,
-  stepSession,
-} from './session.ts';
+  pickCommand,
+  playQueue,
+  playReference,
+  removeCommand,
+  renderPlay,
+  showHint,
+  undoRun,
+} from './flow.ts';
+import { commandName } from './labels.ts';
+import {
+  buy,
+  listOffers,
+  loadProgress,
+  type ShopItemId,
+  type Speed,
+} from './progress.ts';
+import { game, persist, stage, thumbnails } from './runtime.ts';
+import { openLevel } from './session.ts';
+import { setSoundEnabled, sfx } from './sfx.ts';
+import { button, el, type Screen, showScreen, syncSettings } from './shell.ts';
+import { renderMap, renderShop } from './view.ts';
 
-const STEP_MS = 160;
-const board = document.querySelector('#board');
-const poolHost = document.querySelector('#pool');
-const queueHost = document.querySelector('#queue');
-const statusHost = document.querySelector('#status');
-const metaHost = document.querySelector('#meta');
-const cratesHost = document.querySelector('#crates');
-const chapterHost = document.querySelector('#chapter');
-const seedHost = document.querySelector('#seed');
-const runButton = document.querySelector('#run');
-
-if (
-  !(board instanceof HTMLElement) ||
-  !(poolHost instanceof HTMLElement) ||
-  !(queueHost instanceof HTMLElement) ||
-  !(statusHost instanceof HTMLElement) ||
-  !(metaHost instanceof HTMLElement) ||
-  !(cratesHost instanceof HTMLElement) ||
-  !(chapterHost instanceof HTMLSelectElement) ||
-  !(seedHost instanceof HTMLInputElement) ||
-  !(runButton instanceof HTMLButtonElement)
-) {
-  throw new Error('页面结构不完整');
+function show(next: Screen): void {
+  game.screen = next;
+  showScreen(next, `第 ${game.levelId} 关 · ${levelById(game.levelId).title}`);
+  stage.setCover(next !== 'play');
+  if (next === 'map') {
+    renderMap(el.mapHost, CAMPAIGN, game.progress, enterLevel);
+  }
+  if (next === 'shop') {
+    renderShop(
+      el.shopHost,
+      listOffers(game.progress),
+      thumbnails,
+      game.progress.points,
+      purchase,
+    );
+  }
+  if (next === 'play') renderPlay();
+  syncStageLayout();
 }
 
-const boardEl: HTMLElement = board;
-const poolEl: HTMLElement = poolHost;
-const queueEl: HTMLElement = queueHost;
-const statusEl: HTMLElement = statusHost;
-const metaEl: HTMLElement = metaHost;
-const cratesEl: HTMLElement = cratesHost;
-const chapterEl: HTMLSelectElement = chapterHost;
-const seedEl: HTMLInputElement = seedHost;
-const runEl: HTMLButtonElement = runButton;
-
-let session: PlaySession = openLevel(loadLevel());
-let token = 0;
-let busy = false;
-
-function loadLevel(): LevelConfig {
-  const chapter = Number(chapterEl.value) || 1;
-  const seed = Number(seedEl.value) || 1;
-  return generateLevel(presetFor(chapter, seed));
-}
-
-function render(): void {
-  renderBoard(boardEl, session.state);
-  renderTokens(poolEl, session.pool, function onPool(index: number) {
-    if (busy) return;
-    session = enqueue(session, index);
-    render();
-  });
-  renderTokens(queueEl, session.queue, function onQueue(index: number) {
-    if (busy) return;
-    session = dequeue(session, index);
-    render();
-  });
-  const required = session.level.winCondition.requiredDestroyedCrates.length;
-  const destroyed = session.state.destroyedCrateIds.filter((id) =>
-    session.level.winCondition.requiredDestroyedCrates.includes(id),
-  ).length;
-  metaEl.textContent = `${session.level.id} · 难度 ${session.level.difficultyScore} · 主线 ${destroyed}/${required} · 奖励 ${session.state.bonusDestroyed}`;
-  statusEl.textContent = session.message;
-  statusEl.dataset.status = session.state.status;
-  runEl.disabled = busy;
-  renderCrates();
-}
-
-function renderTokens(
-  host: HTMLElement,
-  commands: CommandType[],
-  onClick: (index: number) => void,
-): void {
-  host.replaceChildren();
-  if (commands.length === 0) {
-    const empty = document.createElement('span');
-    empty.className = 'empty';
-    empty.textContent = '空';
-    host.append(empty);
+function syncStageLayout(): void {
+  if (game.screen !== 'play') {
+    stage.setInsets(0, 0);
     return;
   }
-  commands.forEach((command, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'token';
-    button.textContent = commandLabel(command);
-    button.addEventListener('click', () => onClick(index));
-    host.append(button);
+  const top = el.bar.getBoundingClientRect().bottom;
+  const bottom = document.querySelector('.play-bottom');
+  const offset = bottom
+    ? window.innerHeight - bottom.getBoundingClientRect().top
+    : 0;
+  stage.setInsets(Math.round(top), Math.round(Math.max(0, offset)));
+}
+
+function buildLevel(): LevelConfig {
+  const spec = levelById(game.levelId);
+  const seed =
+    game.progress.seeds[String(game.levelId)] ?? defaultSeed(game.levelId);
+  return generateLevel({ ...spec.profile, seed });
+}
+
+function enterLevel(id: number): void {
+  if (id > game.progress.unlocked) return;
+  game.token += 1;
+  game.busy = false;
+  game.levelId = id;
+  game.attemptScore = 0;
+  game.attemptBanked = false;
+  game.undoSnapshot = null;
+  const session = openLevel(buildLevel(), {
+    slotSize: game.progress.slotSize,
+    extraCommands: game.progress.extraCommands,
   });
+  game.session = { ...session, message: levelById(id).blurb };
+  game.appliedExtras = game.progress.extraCommands.length;
+  el.result.hidden = true;
+  stage.loadLevel(game.session.level, game.session.state);
+  show('play');
 }
 
-function renderCrates(): void {
-  cratesEl.replaceChildren();
-  for (const crate of session.level.crates) {
-    const gone = !session.state.crates.some((item) => item.id === crate.id);
-    const item = document.createElement('li');
-    if (gone) item.classList.add('gone');
-    const drops = crate.drops.map(commandLabel).join(' ');
-    item.textContent = `${crate.id} ${crate.type}${gone ? ' 已不在场' : ''} ${drops || '无掉落'}`;
-    cratesEl.append(item);
+function purchase(itemId: ShopItemId): void {
+  const result = buy(game.progress, itemId);
+  if (result.error) {
+    el.shopError.textContent = result.error;
+    return;
   }
+  el.shopError.textContent = '';
+  sfx.buy();
+  persist(result.progress);
+  syncSessionLoadout();
+  renderShop(
+    el.shopHost,
+    listOffers(game.progress),
+    thumbnails,
+    game.progress.points,
+    purchase,
+  );
 }
 
-function replaceLevel(level: LevelConfig): void {
-  token += 1;
-  busy = false;
-  session = openLevel(level);
-  render();
+/** 买来的指令和槽位立刻对当前这一关生效 */
+function syncSessionLoadout(): void {
+  const session = game.session;
+  if (!session) return;
+  const extras = game.progress.extraCommands;
+  const fresh = extras.slice(game.appliedExtras);
+  game.appliedExtras = extras.length;
+  if (fresh.length === 0 && session.slotSize === game.progress.slotSize) return;
+  game.session = {
+    ...session,
+    slotSize: game.progress.slotSize,
+    pool: [...session.pool, ...fresh],
+    message:
+      fresh.length > 0
+        ? `新指令进库存了：${fresh.map(commandName).join('、')}`
+        : session.message,
+  };
 }
 
-async function playQueue(): Promise<void> {
-  if (busy) return;
-  const runId = token + 1;
-  token = runId;
-  busy = true;
-  render();
-  while (token === runId && session.queue.length > 0) {
-    session = runNext(session);
-    render();
-    const status = session.state.status;
-    if (
-      status === 'PAUSED_FOR_INPUT' ||
-      status === 'VICTORY' ||
-      status.startsWith('FAILED')
-    ) {
-      break;
-    }
-    await delay(STEP_MS);
-  }
-  if (
-    token === runId &&
-    session.queue.length === 0 &&
-    session.state.status === 'READY'
-  ) {
-    session = {
-      ...session,
-      message:
-        session.pool.length > 0
-          ? '队列走完了。库存里还有指令，排进去可以继续。'
-          : '指令不够，这局走不通。可以重置或换一关。',
-    };
-  }
-  if (token === runId) busy = false;
-  render();
+function openShop(): void {
+  game.shopReturn = game.screen === 'shop' ? game.shopReturn : game.screen;
+  show('shop');
 }
 
-async function playReference(): Promise<void> {
-  const runId = token + 1;
-  token = runId;
-  busy = true;
-  session = openLevel(session.level);
-  render();
-  for (const command of session.level.referenceSolution.commandSegments.flat()) {
-    if (token !== runId) return;
-    session = stepSession(session, command);
-    render();
-    if (
-      session.state.status === 'VICTORY' ||
-      session.state.status.startsWith('FAILED')
-    ) {
-      break;
-    }
-    await delay(STEP_MS);
-  }
-  if (token === runId) busy = false;
-  render();
+function openSettings(): void {
+  syncSettings(game.progress);
+  el.settings.hidden = false;
 }
 
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => {
-    setTimeout(resolve, ms);
-  });
+function goBack(): void {
+  if (game.screen === 'play') show('map');
+  else if (game.screen === 'shop') show(game.shopReturn);
+  else show('home');
 }
 
 function bind(): void {
-  for (const chapter of listChapters()) {
-    const option = document.createElement('option');
-    option.value = String(chapter.chapter);
-    option.textContent = chapter.label;
-    chapterEl.append(option);
-  }
-  document.querySelector('#new')?.addEventListener('click', () => {
-    seedEl.value = String(Math.floor(Math.random() * 9000) + 1);
-    replaceLevel(loadLevel());
+  const on = (selector: string, handler: () => void): void => {
+    button(selector).addEventListener('click', () => {
+      sfx.click();
+      handler();
+    });
+  };
+  on('#btn-start', () => show('map'));
+  on('#btn-continue', () => enterLevel(Math.min(game.progress.unlocked, 20)));
+  on('#btn-home-shop', openShop);
+  on('#btn-settings', openSettings);
+  on('#nav-shop', openShop);
+  on('#nav-settings', openSettings);
+  on('#back', goBack);
+  on('#reset', () => enterLevel(game.levelId));
+  on('#undo', undoRun);
+  on('#hint', showHint);
+  on('#solve', () => void playReference());
+  on('#run', () => void playQueue());
+  on('#status-shop', openShop);
+  on('#next', () => enterLevel(game.levelId + 1));
+  on('#result-shop', () => {
+    el.result.hidden = true;
+    openShop();
   });
-  document.querySelector('#reset')?.addEventListener('click', () => {
-    replaceLevel(loadLevel());
+  on('#result-retry', () => enterLevel(game.levelId));
+  on('#settings-close', () => {
+    el.settings.hidden = true;
   });
-  document.querySelector('#solve')?.addEventListener('click', () => {
-    void playReference();
+  on('#wipe', () => {
+    if (!window.confirm('清空积分、道具和通关记录？')) return;
+    localStorage.removeItem('cascade-sokoban-progress-v1');
+    persist(loadProgress());
+    setSoundEnabled(game.progress.sound);
+    el.settings.hidden = true;
+    enterLevel(1);
+    show('home');
   });
-  chapterEl.addEventListener('change', () => replaceLevel(loadLevel()));
-  seedEl.addEventListener('change', () => replaceLevel(loadLevel()));
-  runEl.addEventListener('click', () => {
-    void playQueue();
+
+  el.sound.addEventListener('change', () => {
+    persist({ ...game.progress, sound: el.sound.checked });
+    setSoundEnabled(game.progress.sound);
   });
-  window.addEventListener('keydown', (event) => {
-    if (busy) return;
-    const target = event.target;
-    if (
-      target instanceof HTMLInputElement ||
-      target instanceof HTMLSelectElement
-    )
-      return;
-    const keyMap: Record<string, CommandType | undefined> = {
-      ArrowUp: 'UP',
-      ArrowDown: 'DOWN',
-      ArrowLeft: 'LEFT',
-      ArrowRight: 'RIGHT',
-    };
-    const command = keyMap[event.key];
-    if (command) {
-      event.preventDefault();
-      session = enqueueFirst(session, command);
-      render();
-      return;
-    }
-    if (event.key === 'Backspace') {
-      event.preventDefault();
-      session = dequeueLast(session);
-      render();
-      return;
-    }
-    if (event.key === 'Enter') {
-      event.preventDefault();
-      void playQueue();
-    }
+  el.speed.addEventListener('change', () => {
+    persist({ ...game.progress, speed: el.speed.value as Speed });
   });
+  window.addEventListener('keydown', onKey);
+  window.addEventListener('resize', syncStageLayout);
 }
 
+function onKey(event: KeyboardEvent): void {
+  const session = game.session;
+  if (game.busy || game.screen !== 'play' || !session) return;
+  const target = event.target;
+  if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement)
+    return;
+  const keyMap: Record<string, 'UP' | 'DOWN' | 'LEFT' | 'RIGHT'> = {
+    ArrowUp: 'UP',
+    ArrowDown: 'DOWN',
+    ArrowLeft: 'LEFT',
+    ArrowRight: 'RIGHT',
+  };
+  const command = keyMap[event.key];
+  if (command) {
+    event.preventDefault();
+    const stack = el.pool.querySelector<HTMLElement>(
+      `.stack[data-command="${command}"]`,
+    );
+    if (stack) pickCommand(command, stack);
+    return;
+  }
+  if (event.key === 'Backspace') {
+    event.preventDefault();
+    const index = session.queue.length - 1;
+    const source = el.queue.children[index];
+    if (index >= 0 && source instanceof HTMLElement)
+      removeCommand(index, source);
+    return;
+  }
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    void playQueue();
+  }
+}
+
+const DIRECTIONS = ['UP', 'DOWN', 'LEFT', 'RIGHT'] as const;
+/** 图标贴图本身朝向的网格方向（度），CSS 只需要补上屏幕方向与它的差 */
+const GLYPH_ANGLE: Record<(typeof DIRECTIONS)[number], number> = {
+  UP: 0,
+  RIGHT: 90,
+  DOWN: 180,
+  LEFT: -90,
+};
+stage.onViewChange(() => {
+  const root = document.documentElement;
+  for (const direction of DIRECTIONS) {
+    const extra = stage.directionAngle(direction) - GLYPH_ANGLE[direction];
+    root.style.setProperty(`--rot-${direction}`, `${extra.toFixed(1)}deg`);
+  }
+});
+
+setSoundEnabled(game.progress.sound);
 bind();
-render();
+enterLevel(Math.min(game.progress.unlocked, 20));
+show('home');
