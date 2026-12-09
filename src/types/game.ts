@@ -20,9 +20,10 @@ export interface Cell {
   y: number;
 }
 
-/** 星星：实体静止在它上面就收集 */
+/** 星星：实体静止在它上面就收集；crateId 表示它藏在某只箱子里，箱子碎掉才算拿到 */
 export interface Star extends Cell {
   id: string;
+  crateId?: string;
 }
 
 /** 传送门：a 进 b 出，对玩家和箱子都生效 */

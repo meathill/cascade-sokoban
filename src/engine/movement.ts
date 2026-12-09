@@ -241,6 +241,21 @@ export function destroyCrate(
   state.destroyedCrateIds.push(crate.id);
   state.availableCommands.push(...drops);
   events.push({ type: 'CRATE_DESTROYED', crateId: crate.id, reason, drops });
+  collectCrateStar(state, crate.id, events);
+}
+
+/** 藏在箱子里的星星，箱子碎掉时一并收集 */
+function collectCrateStar(
+  state: GameState,
+  crateId: string,
+  events: GameEvent[],
+): void {
+  for (const star of state.stars) {
+    if (star.crateId !== crateId) continue;
+    if (state.collectedStarIds.includes(star.id)) continue;
+    state.collectedStarIds.push(star.id);
+    events.push({ type: 'STAR_COLLECTED', starId: star.id });
+  }
 }
 
 /** 星星只在实体停稳时收集，滑行经过不算 */
