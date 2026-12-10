@@ -8,7 +8,8 @@
     "format": "biome check --write .",
     "build": "tsc -p tsconfig.build.json",
     "debug": "tsx src/debug-cli.ts",
-    "demo": "vite --config demo/vite.config.ts --host 127.0.0.1 --port 5173"
+    "demo": "vite --config demo/vite.config.ts --host 127.0.0.1 --port 5173",
+    "build:demo": "vite build --config demo/vite.config.ts"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",
@@ -21,5 +22,6 @@
   },
   "dependencies": {
     "three": "^0.187.0"
-  }
+  },
+  "packageManager": "pnpm@11.21.0"
 }
